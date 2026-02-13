@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep:*)",
+      "Bash(while read f)",
+      "Bash(do head -c3 \"$f\")",
+      "Bash(echo:*)",
+      "Bash(done)",
+      "Bash(php artisan route:list:*)",
+      "Bash(powershell -Command:*)",
+      "Bash(find:*)",
+      "Bash(xargs -I {} sh -c 'grep -l \"\"é\\\\|è\\\\|ê\\\\|ç\\\\|à\"\" {} 2>/dev/null')",
+      "Bash(php artisan tinker:*)",
+      "Bash(php -r:*)"
+    ]
+  }
+}
