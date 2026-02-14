@@ -14,6 +14,7 @@ return [
         'indicators' => 'Indicadores',
         'api' => 'API',
         'documentation' => 'Documentacion',
+        'states' => 'Estados miembros',
         'contact' => 'Contacto',
     ],
     'ui' => [

@@ -60,10 +60,10 @@ class DatasetController extends Controller
             'institution_id' => 'required|exists:institutions,id',
             'classification' => 'required|in:public,shared,sensitive,restricted',
             'license' => 'nullable|string|max:100',
-            'source' => 'nullable|string|max:255',
-            'temporal_start' => 'nullable|date',
-            'temporal_end' => 'nullable|date|after_or_equal:temporal_start',
-            'keywords' => 'nullable|array',
+            'access_constraints' => 'nullable|string',
+            'temporal_coverage_start' => 'nullable|date',
+            'temporal_coverage_end' => 'nullable|date|after_or_equal:temporal_coverage_start',
+            'spatial_coverage' => 'nullable|array',
         ]);
 
         $validated['status'] = 'draft';
@@ -91,10 +91,10 @@ class DatasetController extends Controller
             'institution_id' => 'sometimes|required|exists:institutions,id',
             'classification' => 'sometimes|required|in:public,shared,sensitive,restricted',
             'license' => 'nullable|string|max:100',
-            'source' => 'nullable|string|max:255',
-            'temporal_start' => 'nullable|date',
-            'temporal_end' => 'nullable|date|after_or_equal:temporal_start',
-            'keywords' => 'nullable|array',
+            'access_constraints' => 'nullable|string',
+            'temporal_coverage_start' => 'nullable|date',
+            'temporal_coverage_end' => 'nullable|date|after_or_equal:temporal_coverage_start',
+            'spatial_coverage' => 'nullable|array',
         ]);
 
         $dataset->update($validated);
@@ -162,7 +162,7 @@ class DatasetController extends Controller
 
         return response()->json([
             'score' => $dataset->quality_score,
-            'checked_at' => $dataset->quality_checked_at?->toIso8601String(),
+            'checked_at' => $dataset->quality_assessed_at?->toIso8601String(),
             'issues' => QualityIssueResource::collection($issues),
         ]);
     }

@@ -38,6 +38,8 @@ class Station extends Model
         'status',
         'description',
         'metadata',
+        // Legacy compatibility for older controllers/forms.
+        'is_active',
     ];
 
     protected function casts(): array
@@ -148,6 +150,16 @@ class Station extends Model
     public function isActive(): bool
     {
         return $this->status === 'active';
+    }
+
+    public function getIsActiveAttribute(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    public function setIsActiveAttribute(mixed $value): void
+    {
+        $this->attributes['status'] = filter_var($value, FILTER_VALIDATE_BOOL) ? 'active' : 'inactive';
     }
 
     public function hasEndDate(): bool

@@ -1,0 +1,58 @@
+Section CdC,Exigence,Preuves (code/docs),Statut,Écart / action corrective,Priorité
+1.4,Plateforme régionale de référence,"README.md; docs/GAP_ANALYSIS.md",CP,Formaliser validation institutionnelle DATI,P1
+1.5,Déploiement progressif,"PLAN_INTEGRATION.md; docs/CHANGE_DEPLOYMENT_PLAN.md",CP,PV de validation de phase à formaliser,P1
+2.1,Transparence/traçabilité,"audit_logs; RequestIdMiddleware.php",C,,"P3"
+2.4,Engagement États membres,"CountriesSeeder.php; pages pays",CP,Cadre juridique/protocoles de partage manquants,P0
+2.7,Gouvernance des données formelle,docs/GAP_ANALYSIS.md,CP,Charte Data Governance à valider,P0
+2.8,Instances de gouvernance (COPIL/COTECH),docs/COMITE_DATI_CONFORMITE_30_60_90.md,CP,Acter fréquence/composition officielles,P1
+3.2,Eaux de surface (inventaire/carto),"basins; river_segments; pages carte",C,,"P3"
+3.3,Eaux souterraines (niveau initial),Couches/structure extensible,CP,Renforcer jeux de données aquifères,P2
+3.4,Infrastructures hydrauliques,"infrastructures; pages + API",C,,"P3"
+3.5,Usages de l’eau agrégés,datasets/indicateurs existants,CP,Standardiser indicateurs usages,P2
+3.6,Qualité de l’eau,"parameters; measurements; qualité",C,,"P3"
+3.7,Risques hydrologiques/climatiques,Couches risques + cartes thématiques,CP,Formaliser méthode d’agrégation régionale,P2
+3.8,Données climatiques liées à l’eau,Structure prévue,CP,Connecteurs climat (NetCDF) à finaliser,P2
+3.10,Exclusions explicites périmètre initial,PLAN_INTEGRATION.md,CP,Document d’exclusions signé DATI manquant,P2
+4.2,Module collecte/intégration,"imports; sig_imports; jobs",C,Étendre connecteurs API externes,P2
+4.3,Harmonisation/qualité,"QualityCheckService.php; quality_*",C,Catalogue des règles qualité à consolider,P2
+4.4,Métadonnées/référentiels ISO-like,"datasets; docs metadata",CP,Profil ISO 19115/19139 régional formel,P0
+4.5,SIG cartographie interactive,"GeoServerService.php; pages cartes",C,,"P3"
+4.6,Indicateurs/tableaux de bord,"IndicatorsController.php; vues",CP,Indicateurs institutionnels à normaliser,P1
+4.7,Suivi bassins transfrontaliers,"basins.countries + cartes",CP,KPIs transfrontaliers dédiés à ajouter,P2
+4.8,Rapports institutionnels,Exports existants partiels,CP,Templates reporting périodique à compléter,P1
+4.9,Portail public/Open Data optionnel,Portail public + pages pays,CP,Politique de publication open data formelle,P1
+4.10,Admin rôles/permissions/audit,RBAC Spatie + audit + admin,C,,"P3"
+5.1,Interopérabilité by design,API v1 + OGC + formats ouverts,C,,"P3"
+5.3,Environnements DEV/TEST/PROD/DR,DEV/TEST/PROD partiels,CP,DR/PRA à formaliser et tester,P0
+5.4,Composants open source,Laravel/Postgres/PostGIS/GeoServer,C,,"P3"
+5.5,Contrats d’échange documentés,Structure de flux existante,CP,Data contracts source par source manquants,P0
+5.6,Sécurité architecture (TLS/segmentation),Applicatif prêt,CP,Matrice infra sécurité + WAF/IDS à formaliser,P1
+5.7,Performance/volumétrie/disponibilité,"pagination WFS; simplification MV",CP,Objectifs SLA disponibilité à contractualiser,P1
+5.8,Réversibilité,Docs + scripts présents,CP,Plan de réversibilité complet à signer,P1
+6.3,Référentiels communs obligatoires,"countries; admin_units; basins; parameters; units",C,,"P3"
+6.4,Métadonnées minimales obligatoires,Champs dataset + docs,CP,Contrôle bloquant publication à renforcer,P0
+6.5,Historisation/versioning,"styles versionnés; workflows; corrections",C,Étendre versioning metadata dataset,P2
+6.6,Data lineage complet,Import lot + audit + workflow,CP,Enrichir lineage jusqu’à export/report final,P1
+6.7,Séries temporelles robustes,"measurements; agrégats; corrections",C,Partitionnement volumétrique à formaliser,P2
+6.8,Données SIG avec index spatiaux,PostGIS + GIST + MV,C,,"P3"
+6.9,Règles qualité pass/fail + score,"quality_rules; quality_results",C,Gouvernance des seuils à valider DATI,P2
+6.10,Classification & licences,"classification; docs",CP,Politique licences unifiée à compléter,P1
+6.15,Livrables MCD/MLD/dictionnaire,"docs/MCD_MLD_SPEC.md; docs/DATA_DICTIONARY.md",CP,Diagrammes graphiques officiels manquants,P0
+7.4,IAM/RBAC fin,Spatie + policies + tests 403/200,C,Ajouter MFA profils sensibles,P1
+7.5,Sécurité applicative (XSS/CSRF/etc.),Protections Laravel + validations,C,Tests sécurité dédiés à enrichir,P2
+7.7,Journal d’audit immuable,audit_logs + events,CP,Politique d’immutabilité technique formelle,P1
+7.8,Sécurité API/OGC,auth + rate limit + RBAC,CP,Durcir restrictions OGC publiques,P1
+7.9,Sauvegardes et tests restauration,Cadre documenté,CP,Exécution périodique test restore manquante,P0
+7.10,Gestion incidents sécurité,Plan documenté,CP,Procédure opérationnelle + SLA à valider,P1
+8.3,Maintenance corrective/évolutive,Roadmap + tests,CP,Contrat MCO/MCS indicateurs manquants,P1
+8.4,Support utilisateurs,Base existante,CP,Workflow ticketing et SLA support à formaliser,P1
+8.5,Supervision,healthchecks OGC/DB/queue,C,Centraliser alerting outillage,P2
+8.6,Cycle release DEV->TEST->PROD,Pratique en place,CP,Procédure release/rollback formelle,P1
+8.10,Transfert de compétences,Guides admin/docs,CP,Plan formation certifiant par profil,P1
+9.2,Déploiement par phases,Plan 30/60/90 + sprints,CP,Validation formelle go/no-go phase,P1
+9.5,Formation acteurs,Plan décrit,CP,Calendrier sessions + KPI formation,P2
+10,Jalons et planning indicatif,"PLAN_INTEGRATION.md; doc comité",CP,Baseline planning contractuelle,P2
+11,Registre des risques maintenu,Risques listés,CP,Registre vivant avec owners,P0
+12,Critères évaluation offres,Non applicable build,NC,Préparer grille AO si requis,P3
+13,Livrables attendus (pack complet),Docs techniques nombreuses,CP,Assembler dossier contractuel final,P0
+14,Annexes (glossaire/normes/statut),Docs existantes,CP,Annexe consolidée officielle,P2

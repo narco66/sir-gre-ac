@@ -276,3 +276,58 @@ Propriétaire - CEEAC / Commission du Bassin du Lac Tchad
 ## Support
 
 Pour toute question technique, contacter l'équipe de développement.
+
+## SIG Addendum (2026-02-13)
+
+Roles SIG institutionnels ajoutes (retrocompatibles):
+- `admin_sig`
+- `editeur_sig`
+- `validateur_sig`
+- `analyste`
+- `public`
+
+Tests SIG/OGC cibles:
+- `php artisan test --filter OgcServicesApiTest`
+- `php artisan test --filter OgcAdminHealthTest`
+- `php artisan test --filter GisStyleManagementTest`
+- `php artisan test --filter StyleBindingWizardTest`
+- `php artisan test --filter WorkflowGeoServerPublishTest`
+- `php artisan test --filter RbacSigRolesTest`
+
+Documentation SIG:
+- `docs/GEOSERVER_SETUP.md`
+- `docs/GIS_STYLES.md`
+- `docs/ACCEPTATION_CRITERIA.md`
+- `docs/ADMIN_SIG_GUIDE.md`
+- `docs/PERFORMANCE_SIG.md`
+- `php artisan test --filter ZoomSourceSwitchApiTest`
+- `php artisan test --filter GisZoomSourceResolverTest`
+
+## Etats membres interactifs (SIG)
+
+### Ajouter un pays
+1. Mettre a jour `countries` (slug, bbox, workspace, prefix) via seeder ou back-office.
+2. Verifier la route publique: `/etats/{slug}`.
+3. Le footer charge automatiquement les pays CEEAC actifs.
+
+### Ajouter une couche thematique
+1. Ajouter une entree dans `map_layers` (code, category, geoserver_layer_name, service_type, country_filter_field).
+2. Optionnel: associer des pays via `country_layers` si `country_scope` != global.
+3. La page pays affiche automatiquement la couche et sa legende WMS.
+
+### Publication GeoServer (Option A PostGIS)
+1. Importer les donnees dans PostGIS (table source).
+2. Publier la table dans GeoServer (workspace/datastore).
+3. Declarer la couche dans `map_layers` avec le nom `workspace:layer`.
+
+### Checklist de test
+- Footer: clic sur un Etat -> ouverture `/etats/{slug}`.
+- Route existante renvoie 200, slug inconnu renvoie 404.
+- Couches WMS activables/desactivables + legendes.
+- Zoom initial sur bbox pays.
+- Module `Imports SIG` enregistre fichier + metadonnees (pipeline PostGIS).
+- `docs/COUNTRY_PAGES.md`
+
+## Synchronisation GeoServer
+Voir docs/SYNC_GEOSERVER.md pour la configuration et l'exploitation.
+

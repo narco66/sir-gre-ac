@@ -1,0 +1,38 @@
+workspace: sir_gre_ac
+datastore: postgis_sir_gre_ac
+layers:
+  - name: bassins_hydro
+    source_table: basins
+    geometry_column: geom
+    srid: 4326
+    default_style: sirgre_basin
+  - name: cours_eau
+    source_table: river_segments
+    geometry_column: geom
+    srid: 4326
+    default_style: line
+  - name: stations
+    source_table: stations
+    geometry_column: geom
+    srid: 4326
+    default_style: sirgre_station
+  - name: ouvrages
+    source_table: infrastructures
+    geometry_column: geom
+    srid: 4326
+    default_style: sirgre_infrastructure
+  - name: zones_risques
+    source_table: risk_zones
+    geometry_column: geom
+    srid: 4326
+    default_style: sirgre_risk
+  - name: zones_inondables
+    source_table: flood_zones
+    geometry_column: geom
+    srid: 4326
+    default_style: sirgre_flood
+  - name: nappes
+    source_table: aquifers
+    geometry_column: geom
+    srid: 4326
+    default_style: sirgre_aquifer

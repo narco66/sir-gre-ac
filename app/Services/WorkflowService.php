@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\Notification;
 
 class WorkflowService
 {
+    public function __construct(
+        private readonly GeoServerService $geoServerService
+    ) {}
+
     public function canTransition(Dataset $dataset, WorkflowAction $action, User $user): bool
     {
         // Vérifier si la transition est permise pour l'état actuel
@@ -122,6 +126,20 @@ class WorkflowService
         // Lancer un contrôle qualité avant publication
         if ($action === WorkflowAction::VALIDATE) {
             RunQualityCheck::dispatch($dataset);
+        }
+
+        if ($action === WorkflowAction::PUBLISH) {
+            $report = $this->geoServerService->publishDatasetLayers($dataset);
+
+            if ($report['failed'] > 0) {
+                throw new \RuntimeException('Publication GeoServer incomplète pour ce dataset.');
+            }
+
+            $dataset->logCustomAudit('publish_geoserver', [
+                'published_layers' => $report['published'],
+                'failed_layers' => $report['failed'],
+                'errors' => $report['errors'],
+            ]);
         }
 
         // Notifier les parties prenantes

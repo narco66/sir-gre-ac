@@ -1,36 +1,13 @@
 <?php
 
-/**
- * SIR-GRE-AC - Configuration GeoServer
- * Intégration avec les services OGC (WMS/WFS/WCS)
- */
-
 return [
+    'url' => env('GEOSERVER_BASE_URL', env('GEOSERVER_URL', 'http://localhost:8080/geoserver')),
+    'username' => env('GEOSERVER_USER', env('GEOSERVER_USERNAME', 'admin')),
+    'password' => env('GEOSERVER_PASSWORD', env('GEOSERVER_PASS', 'geoserver')),
 
-    /*
-    |--------------------------------------------------------------------------
-    | GeoServer Connection
-    |--------------------------------------------------------------------------
-    */
-
-    'url' => env('GEOSERVER_URL', 'http://localhost:8080/geoserver'),
-    'username' => env('GEOSERVER_USERNAME', 'admin'),
-    'password' => env('GEOSERVER_PASSWORD', 'geoserver'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Workspace Configuration
-    |--------------------------------------------------------------------------
-    */
-
-    'workspace' => env('GEOSERVER_WORKSPACE', 'sirgre_ac'),
-    'datastore' => env('GEOSERVER_DATASTORE', 'postgis_store'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | PostGIS Datastore Configuration (for GeoServer)
-    |--------------------------------------------------------------------------
-    */
+    'workspace' => env('GEOSERVER_WORKSPACE', env('GEOSERVER_WORKSPACE_DEFAULT', 'sirgre_ac')),
+    'workspace_default' => env('GEOSERVER_WORKSPACE_DEFAULT', env('GEOSERVER_WORKSPACE', 'sirgre_ac')),
+    'datastore' => env('GEOSERVER_DATASTORE', 'postgis_sir_gre_ac'),
 
     'postgis' => [
         'host' => env('DB_HOST', '127.0.0.1'),
@@ -40,12 +17,6 @@ return [
         'user' => env('DB_USERNAME', 'postgres'),
         'password' => env('DB_PASSWORD', ''),
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | OGC Services Endpoints
-    |--------------------------------------------------------------------------
-    */
 
     'services' => [
         'wms' => [
@@ -62,13 +33,12 @@ return [
             'enabled' => false,
             'version' => '2.0.1',
         ],
+        'wmts' => [
+            'enabled' => true,
+            'version' => '1.0.0',
+            'format' => 'image/png',
+        ],
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Default Layer Styles
-    |--------------------------------------------------------------------------
-    */
 
     'default_styles' => [
         'point' => 'point',
@@ -78,12 +48,6 @@ return [
         'basin' => 'sirgre_basin',
         'infrastructure' => 'sirgre_infrastructure',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Layer Configuration
-    |--------------------------------------------------------------------------
-    */
 
     'layers' => [
         'stations' => [
@@ -124,27 +88,32 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cache Configuration
-    |--------------------------------------------------------------------------
-    */
-
     'cache' => [
         'enabled' => true,
-        'ttl' => 3600, // 1 hour
+        'ttl' => 3600,
         'tile_cache' => true,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Timeout Settings
-    |--------------------------------------------------------------------------
-    */
-
     'timeout' => [
-        'connect' => 10,
-        'request' => 30,
+        'connect' => (int) env('GEOSERVER_CONNECT_TIMEOUT', 10),
+        'request' => (int) env('GEOSERVER_REQUEST_TIMEOUT', 30),
     ],
 
+    'ssl' => [
+        'verify' => filter_var(env('GEOSERVER_VERIFY_SSL', true), FILTER_VALIDATE_BOOL),
+        'ca_bundle' => env('GEOSERVER_CA_BUNDLE'),
+    ],
+
+    'performance' => [
+        'wfs_default_page_size' => (int) env('GEOSERVER_WFS_DEFAULT_PAGE_SIZE', 100),
+        'wfs_max_page_size' => (int) env('GEOSERVER_WFS_MAX_PAGE_SIZE', 1000),
+    ],
+
+    'sync' => [
+        'retry_times' => (int) env('GEOSERVER_SYNC_RETRY_TIMES', 3),
+        'retry_sleep_ms' => (int) env('GEOSERVER_SYNC_RETRY_SLEEP_MS', 300),
+        'default_page_size' => (int) env('GEOSERVER_SYNC_DEFAULT_PAGE_SIZE', 500),
+        'max_pages' => (int) env('GEOSERVER_SYNC_MAX_PAGES', 10000),
+        'queue' => env('GEOSERVER_SYNC_QUEUE', 'sync'),
+    ],
 ];

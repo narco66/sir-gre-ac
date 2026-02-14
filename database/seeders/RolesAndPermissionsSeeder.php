@@ -112,6 +112,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'users.update',
             'users.delete',
             'institutions.manage',
+            'sync.manage',
             'audit_logs.view',
             'settings.manage',
             'data_sources.manage',
@@ -144,8 +145,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // 2. Admin Fonctionnel - Gestion métier sans administration système
         $adminFunctional = Role::findOrCreate('admin_functional');
+        $adminFunctionalDatasetPermissions = array_values(array_diff($datasetPermissions, ['datasets.publish']));
         $adminFunctional->givePermissionTo([
-            ...$datasetPermissions,
+            ...$adminFunctionalDatasetPermissions,
             ...$stationPermissions,
             ...$infrastructurePermissions,
             ...$importPermissions,
@@ -155,6 +157,7 @@ class RolesAndPermissionsSeeder extends Seeder
             ...$referentialPermissions,
             'users.view',
             'users.view_any',
+            'sync.manage',
             'audit_logs.view',
         ]);
 
@@ -233,6 +236,75 @@ class RolesAndPermissionsSeeder extends Seeder
             'gis_layers.view_any',
         ]);
 
+        // ====================================================================
+        // RÔLES SIG INSTITUTIONNELS (complémentaires, rétrocompatibles)
+        // ====================================================================
+
+        // 6. admin_sig - Gouvernance SIG complète
+        $adminSig = Role::findOrCreate('admin_sig');
+        $adminSig->givePermissionTo([
+            ...$gisPermissions,
+            ...$importPermissions,
+            ...$qualityPermissions,
+            'datasets.view',
+            'datasets.view_any',
+            'datasets.export',
+            'sync.manage',
+            'audit_logs.view',
+        ]);
+
+        // 7. editeur_sig - Edition des couches/styles sans publication finale
+        $editeurSig = Role::findOrCreate('editeur_sig');
+        $editeurSig->givePermissionTo([
+            'gis_layers.view',
+            'gis_layers.view_any',
+            'gis_layers.create',
+            'gis_layers.update',
+            'imports.view',
+            'imports.view_any',
+            'imports.create',
+            'quality_rules.view',
+            'quality_rules.view_any',
+        ]);
+
+        // 8. validateur_sig - Validation/promotion SIG
+        $validateurSig = Role::findOrCreate('validateur_sig');
+        $validateurSig->givePermissionTo([
+            'gis_layers.view',
+            'gis_layers.view_any',
+            'gis_layers.update',
+            'gis_layers.sync',
+            'imports.view',
+            'imports.view_any',
+            'quality.execute',
+            'sync.manage',
+            'audit_logs.view',
+        ]);
+
+        // 9. analyste - Lecture analytique/exports
+        $analyste = Role::findOrCreate('analyste');
+        $analyste->givePermissionTo([
+            'datasets.view',
+            'datasets.view_any',
+            'datasets.export',
+            'stations.view',
+            'stations.view_any',
+            'stations.export',
+            'measurements.view',
+            'measurements.view_any',
+            'measurements.export',
+            'gis_layers.view',
+            'gis_layers.view_any',
+        ]);
+
+        // 10. public - Profil applicatif minimal
+        $publicRole = Role::findOrCreate('public');
+        $publicRole->givePermissionTo([
+            'datasets.view',
+            'gis_layers.view',
+        ]);
+
         $this->command->info('Rôles et permissions créés avec succès.');
     }
 }
+

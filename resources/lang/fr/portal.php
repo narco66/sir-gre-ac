@@ -14,6 +14,7 @@ return [
         'indicators' => 'Indicateurs',
         'api' => 'API',
         'documentation' => 'Documentation',
+        'states' => 'Etats membres',
         'contact' => 'Contact',
     ],
     'ui' => [
@@ -515,3 +516,4 @@ return [
         ],
     ],
 ];
+

@@ -1,0 +1,10 @@
+ID Action,Description,Section CdC,Priorité,Owner,Début,Échéance,Statut,% Avancement,Critère de clôture,Dépendances,Risque,Bloquant
+ACT-001,Valider charte de gouvernance des données,2.7,P0,DATI + COTECH,2026-02-15,2026-03-15,En cours,0,Charte signée Commission + diffusion officielle,Aucune,Élevé,Oui
+ACT-002,Produire MCD/MLD officiel avec diagrammes,6.15,P0,Lead Data,2026-02-17,2026-03-20,En cours,0,Diagrammes UML/Merise validés + dictionnaire associé,ACT-001,Moyen,Oui
+ACT-003,Définir profil métadonnées ISO-like obligatoire,4.4/6.4,P0,Data Governance,2026-02-20,2026-03-25,À lancer,0,Contrôle publication bloquant implémenté,ACT-001,Élevé,Oui
+ACT-004,Formaliser RPO/RTO et tester restauration,5.3/7.9,P0,Ops Lead,2026-02-20,2026-03-28,À lancer,0,Rapport test restauration signé,Aucune,Élevé,Oui
+ACT-005,Mettre en place registre des risques vivant,11,P0,PMO DATI,2026-02-18,2026-03-18,En cours,0,Registre avec owners + revue mensuelle,Aucune,Moyen,Non
+ACT-006,Formaliser SLA support MCO/MCS,8.3,P1,Ops Lead,2026-03-25,2026-04-10,À lancer,0,SLA publiés et communiqués,ACT-004,Moyen,Non
+ACT-007,Valider procédure incidents sécurité,7.10,P1,SecOps,2026-03-20,2026-04-05,À lancer,0,Playbook + exercice table-top réalisé,ACT-004,Moyen,Non
+ACT-008,Lancer plan de formation régional,9.5/8.10,P1,Change Manager,2026-03-30,2026-04-20,À lancer,0,Calendrier + supports + sessions pilotes,ACT-001,Faible,Non
+ACT-009,Assembler dossier conformité final,13,P0,PMO DATI,2026-04-20,2026-05-05,À lancer,0,Dossier signé comité DATI,"ACT-001,ACT-002,ACT-003,ACT-004",Élevé,Oui

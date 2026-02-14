@@ -12,9 +12,16 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('users', function (Blueprint $table) {
+        $isPgsql = DB::getDriverName() === 'pgsql';
+
+        Schema::create('users', function (Blueprint $table) use ($isPgsql) {
             $table->id();
-            $table->uuid('uuid')->unique()->default(DB::raw('uuid_generate_v4()'));
+            $uuid = $table->uuid('uuid')->unique();
+            if ($isPgsql) {
+                $uuid->default(DB::raw('uuid_generate_v4()'));
+            } else {
+                $uuid->nullable();
+            }
             $table->foreignId('institution_id')->nullable()->constrained()->nullOnDelete();
             $table->string('name');
             $table->string('email')->unique();

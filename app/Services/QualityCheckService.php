@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Enums\QualitySeverity;
 use App\Models\Dataset;
 use App\Models\Measurement;
-use App\Models\QualityIssue;
+use App\Models\QualityResult;
 use App\Models\QualityRule;
 use App\Models\Station;
 use Illuminate\Support\Collection;
@@ -44,7 +44,7 @@ class QualityCheckService
         // Mettre à jour le score du dataset
         $dataset->update([
             'quality_score' => $this->results['score'],
-            'quality_checked_at' => now(),
+            'quality_assessed_at' => now(),
         ]);
 
         return $this->results;
@@ -388,21 +388,30 @@ class QualityCheckService
     protected function saveIssues(Dataset $dataset): void
     {
         // Supprimer les anciens problèmes
-        QualityIssue::where('dataset_id', $dataset->id)->delete();
+        QualityResult::where('dataset_id', $dataset->id)
+            ->where('passed', false)
+            ->delete();
 
         // Enregistrer les nouveaux
         foreach ($this->results['issues'] as $issue) {
-            QualityIssue::create([
+            $severity = $issue['severity'] instanceof QualitySeverity
+                ? $issue['severity']->value
+                : ($issue['severity'] ?? 'warning');
+
+            QualityResult::create([
                 'dataset_id' => $dataset->id,
                 'quality_rule_id' => $issue['rule']->id ?? null,
-                'entity_type' => $issue['entity_type'],
-                'entity_id' => $issue['entity_id'],
-                'severity' => $issue['severity'] instanceof QualitySeverity
-                    ? $issue['severity']
-                    : QualitySeverity::from($issue['severity'] ?? 'warning'),
-                'message' => $issue['message'],
-                'details' => $issue['details'] ?? null,
-                'is_resolved' => false,
+                'target_type' => $issue['entity_type'] ?? null,
+                'target_id' => $issue['entity_id'] ?? null,
+                'passed' => false,
+                'score' => null,
+                'details' => array_merge($issue['details'] ?? [], [
+                    'severity' => $severity,
+                    'message' => $issue['message'] ?? null,
+                ]),
+                'affected_records' => 1,
+                'executed_by' => auth()->id(),
+                'executed_at' => now(),
             ]);
         }
     }

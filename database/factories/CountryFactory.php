@@ -8,11 +8,16 @@ class CountryFactory extends Factory
 {
     public function definition(): array
     {
+        $name = fake()->unique()->country();
+
         return [
-            'name' => fake()->country(),
-            'iso_code' => strtoupper(fake()->lexify('??')),
-            'iso_code_3' => strtoupper(fake()->lexify('???')),
+            'name' => $name,
+            'slug' => \Illuminate\Support\Str::slug($name),
+            'code_iso2' => strtoupper(fake()->unique()->lexify('??')),
+            'code_iso3' => strtoupper(fake()->unique()->lexify('???')),
+            'capital' => fake()->city(),
             'is_ceeac_member' => fake()->boolean(50),
+            'is_active' => true,
         ];
     }
 }

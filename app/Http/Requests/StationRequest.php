@@ -11,6 +11,18 @@ use Illuminate\Validation\Rule;
  */
 class StationRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $isActive = $this->boolean('is_active', true);
+
+        $this->merge([
+            // Compat with legacy create/edit form.
+            'status' => $this->input('status', $isActive ? 'active' : 'inactive'),
+            'start_date' => $this->input('start_date', $this->input('installation_date')),
+            'institution_id' => $this->input('institution_id', auth()->user()?->institution_id),
+        ]);
+    }
+
     public function authorize(): bool
     {
         return true;

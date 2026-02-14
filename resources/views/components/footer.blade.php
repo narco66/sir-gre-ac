@@ -1,5 +1,17 @@
 @php
-    $states = \App\Services\PublicData::memberStates();
+    $states = collect();
+
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('countries')) {
+            $states = \App\Models\Country::query()
+                ->ceeacMembers()
+                ->active()
+                ->orderBy('name')
+                ->get(['name', 'slug']);
+        }
+    } catch (\Throwable $exception) {
+        $states = collect();
+    }
 @endphp
 
 <footer class="bg-white border-t border-slate-200">
@@ -33,7 +45,9 @@
                 <p class="text-sm font-semibold text-slate-900">{{ __('portal.footer.states') }}</p>
                 <div class="flex flex-wrap gap-2">
                     @foreach ($states as $state)
-                        <span class="badge-soft">{{ $state }}</span>
+                        <a href="{{ route('states.show', ['slug' => $state->slug ?: \Illuminate\Support\Str::slug($state->name)]) }}" class="badge-soft hover:bg-slate-200 transition">
+                            {{ $state->name }}
+                        </a>
                     @endforeach
                 </div>
             </div>

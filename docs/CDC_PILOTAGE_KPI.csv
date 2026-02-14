@@ -1,0 +1,13 @@
+ID,Chantier,Exigence liée CdC,Priorité,Owner,Échéance,Statut,% Avancement,Risque,Bloquant,Preuve/Lien,Commentaire
+KPI-001,Charte gouvernance data,2.7, P0,DATI + COTECH,2026-03-15,En cours,35,Élevé,Oui,docs/GAP_ANALYSIS.md,Valider version signée Commission
+KPI-002,MCD/MLD officiel,6.15,P0,Lead Data,2026-03-20,En cours,40,Élevé,Oui,docs/MCD_MLD_SPEC.md,Ajouter diagrammes UML/Merise
+KPI-003,Dictionnaire de données complet,6.15,P0,Lead Data,2026-03-22,En cours,45,Moyen,Non,docs/DATA_DICTIONARY.md,Compléter domaines de valeurs métier
+KPI-004,Profil métadonnées ISO régional,4.4/6.4,P0,Data Governance,2026-03-25,À lancer,5,Élevé,Oui,docs/GAP_ANALYSIS.md,Définir champs obligatoires bloquants
+KPI-005,RPO/RTO + PRA testée,5.3/7.9,P0,Ops Lead,2026-03-28,À lancer,0,Élevé,Oui,docs/SECURITY_OPERATIONS_PLAN.md,Planifier test restauration
+KPI-006,Registre des risques vivant,11,P0,PMO DATI,2026-03-18,En cours,20,Moyen,Non,docs/COMITE_DATI_CONFORMITE_30_60_90.md,Ajouter owners et revue périodique
+KPI-007,SLA MCO/MCS,8.3,P1,Ops Lead,2026-04-10,À lancer,0,Moyen,Non,docs/SECURITY_OPERATIONS_PLAN.md,Fixer délais par criticité
+KPI-008,Procédure incidents sécurité,7.10,P1,SecOps,2026-04-05,En cours,25,Moyen,Non,docs/SECURITY_OPERATIONS_PLAN.md,Exercice table-top requis
+KPI-009,Plan conduite du changement,9.4,P1,Change Manager,2026-04-15,En cours,30,Moyen,Non,docs/CHANGE_DEPLOYMENT_PLAN.md,Valider cibles et supports
+KPI-010,Plan formation par profil,9.5/8.10,P1,Change Manager,2026-04-20,À lancer,10,Moyen,Non,docs/CHANGE_DEPLOYMENT_PLAN.md,Inclure évaluations post-formation
+KPI-011,Politique Open Data,4.9/6.10,P1,Data Governance,2026-04-25,À lancer,0,Faible,Non,docs/GAP_ANALYSIS.md,Définir licences et règles de publication
+KPI-012,Pack livrables contractuels final,13,P0,PMO DATI,2026-05-05,À lancer,5,Élevé,Oui,docs/CDC_TRACEABILITY_MATRIX.md,Assembler bundle final signé

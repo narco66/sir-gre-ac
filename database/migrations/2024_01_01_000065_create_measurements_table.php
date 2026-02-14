@@ -13,6 +13,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $isPgsql = DB::getDriverName() === 'pgsql';
+
         // ====================================================================
         // MESURES (Table principale des séries temporelles)
         // ====================================================================
@@ -54,7 +56,9 @@ return new class extends Migration
         });
 
         // Créer un index BRIN pour les requêtes temporelles (plus efficace que B-tree pour les séries)
-        DB::statement('CREATE INDEX measurements_measured_at_brin_idx ON measurements USING BRIN (measured_at)');
+        if ($isPgsql) {
+            DB::statement('CREATE INDEX measurements_measured_at_brin_idx ON measurements USING BRIN (measured_at)');
+        }
 
         // ====================================================================
         // CORRECTIONS DE MESURES (Historique des modifications)

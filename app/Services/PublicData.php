@@ -277,7 +277,9 @@ class PublicData
             ['label' => __('portal.nav.indicators'), 'route' => 'indicators.index'],
             ['label' => __('portal.nav.api'), 'route' => 'api.index'],
             ['label' => __('portal.nav.documentation'), 'route' => 'documentation.index'],
+            ['label' => __('portal.nav.states'), 'route' => 'states.index'],
             ['label' => __('portal.nav.contact'), 'route' => 'contact.create'],
         ];
     }
 }
+

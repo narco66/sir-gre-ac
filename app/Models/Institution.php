@@ -6,11 +6,15 @@ use App\Enums\InstitutionType;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
- * ModÃ¨le Institution
+ * Modèle Institution
  *
  * @property int $id
  * @property string $uuid
@@ -85,9 +89,25 @@ class Institution extends Model
         return $this->hasMany(DataSource::class);
     }
 
-    public function country()
+    public function country(): BelongsTo
     {
         return $this->belongsTo(Country::class, 'country_code', 'code_iso2');
+    }
+
+    /**
+     * Partenaires explicitement autorisés pour cette institution.
+     */
+    public function partnerInstitutions(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            self::class,
+            'institution_partners',
+            'institution_id',
+            'partner_institution_id'
+        )
+            ->withPivot('is_active')
+            ->withTimestamps()
+            ->wherePivot('is_active', true);
     }
 
     // ========================================================================
@@ -102,6 +122,7 @@ class Institution extends Model
     public function scopeOfType($query, InstitutionType|string $type)
     {
         $value = $type instanceof InstitutionType ? $type->value : $type;
+
         return $query->where('type', $value);
     }
 
@@ -127,5 +148,37 @@ class Institution extends Model
     public function isBasinOrganization(): bool
     {
         return $this->type === InstitutionType::BASIN_ORG;
+    }
+
+    public static function hasActivePartnership(?int $institutionId, ?int $partnerInstitutionId): bool
+    {
+        if (!$institutionId || !$partnerInstitutionId) {
+            return false;
+        }
+
+        if ($institutionId === $partnerInstitutionId) {
+            return true;
+        }
+
+        if (!Schema::hasTable('institution_partners')) {
+            return false;
+        }
+
+        return DB::table('institution_partners')
+            ->where('is_active', true)
+            ->where(function ($query) use ($institutionId, $partnerInstitutionId) {
+                $query
+                    ->where(function ($forward) use ($institutionId, $partnerInstitutionId) {
+                        $forward
+                            ->where('institution_id', $institutionId)
+                            ->where('partner_institution_id', $partnerInstitutionId);
+                    })
+                    ->orWhere(function ($reverse) use ($institutionId, $partnerInstitutionId) {
+                        $reverse
+                            ->where('institution_id', $partnerInstitutionId)
+                            ->where('partner_institution_id', $institutionId);
+                    });
+            })
+            ->exists();
     }
 }

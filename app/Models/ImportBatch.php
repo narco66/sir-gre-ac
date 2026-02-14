@@ -40,6 +40,13 @@ class ImportBatch extends Model
         'log_file_path',
         'error_summary',
         'notes',
+        // Legacy compatibility with previous import contract.
+        'file_name',
+        'file_format',
+        'config',
+        'rows_success',
+        'rows_failed',
+        'errors',
     ];
 
     protected function casts(): array
@@ -204,5 +211,65 @@ class ImportBatch extends Model
             'status' => $status,
             'completed_at' => now(),
         ]);
+    }
+
+    public function getFileNameAttribute(): ?string
+    {
+        return $this->original_filename;
+    }
+
+    public function setFileNameAttribute(mixed $value): void
+    {
+        $this->attributes['original_filename'] = $value;
+    }
+
+    public function getFileFormatAttribute(): ?string
+    {
+        return $this->file_type;
+    }
+
+    public function setFileFormatAttribute(mixed $value): void
+    {
+        $this->attributes['file_type'] = $value;
+    }
+
+    public function getConfigAttribute(): ?array
+    {
+        return $this->import_config;
+    }
+
+    public function setConfigAttribute(mixed $value): void
+    {
+        $this->attributes['import_config'] = json_encode($value ?? [], JSON_UNESCAPED_UNICODE);
+    }
+
+    public function getRowsSuccessAttribute(): int
+    {
+        return (int) ($this->rows_inserted + $this->rows_updated);
+    }
+
+    public function setRowsSuccessAttribute(mixed $value): void
+    {
+        $this->attributes['rows_inserted'] = (int) $value;
+    }
+
+    public function getRowsFailedAttribute(): int
+    {
+        return (int) $this->rows_error;
+    }
+
+    public function setRowsFailedAttribute(mixed $value): void
+    {
+        $this->attributes['rows_error'] = (int) $value;
+    }
+
+    public function getErrorsAttribute(): ?array
+    {
+        return $this->error_summary;
+    }
+
+    public function setErrorsAttribute(mixed $value): void
+    {
+        $this->attributes['error_summary'] = json_encode($value ?? [], JSON_UNESCAPED_UNICODE);
     }
 }

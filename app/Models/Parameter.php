@@ -20,6 +20,7 @@ class Parameter extends Model
         'name_en',
         'category',
         'default_unit_id',
+        'unit_id',
         'min_value',
         'max_value',
         'alert_threshold_low',
@@ -47,6 +48,11 @@ class Parameter extends Model
     public function defaultUnit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'default_unit_id');
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->defaultUnit();
     }
 
     public function measurements(): HasMany
@@ -108,5 +114,16 @@ class Parameter extends Model
             return true;
         }
         return false;
+    }
+
+    public function getUnitIdAttribute(): ?int
+    {
+        $value = $this->attributes['default_unit_id'] ?? null;
+        return $value !== null ? (int) $value : null;
+    }
+
+    public function setUnitIdAttribute(?int $value): void
+    {
+        $this->attributes['default_unit_id'] = $value;
     }
 }

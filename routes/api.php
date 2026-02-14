@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DatasetController;
+use App\Http\Controllers\Api\V1\LayerCatalogController;
+use App\Http\Controllers\Api\V1\OGCServiceController;
 use App\Http\Controllers\Api\V1\StationController;
 use App\Http\Controllers\Api\V1\MeasurementController;
 use App\Http\Controllers\Api\V1\BasinController;
@@ -77,5 +79,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // GIS Layers
         Route::apiResource('gis-layers', GisLayerController::class)->only(['index', 'show']);
         Route::get('gis-layers/{gisLayer}/capabilities', [GisLayerController::class, 'capabilities'])->name('gis-layers.capabilities');
+        Route::get('gis-layers/{gisLayer}/zoom-source', [GisLayerController::class, 'zoomSource'])->name('gis-layers.zoom-source');
+        Route::get('layer-catalog', [LayerCatalogController::class, 'index'])->name('layer-catalog.index');
+        Route::prefix('ogc')->name('ogc.')->group(function () {
+            Route::get('services', [OGCServiceController::class, 'index'])->name('services');
+            Route::get('health', [OGCServiceController::class, 'health'])->name('health');
+            Route::get('capabilities/{service}', [OGCServiceController::class, 'capabilities'])->name('capabilities');
+        });
     });
 });

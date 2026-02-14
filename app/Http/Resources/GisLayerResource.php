@@ -15,7 +15,7 @@ class GisLayerResource extends JsonResource
             'layer_name' => $this->layer_name,
             'layer_type' => $this->layer_type,
             'description' => $this->description,
-            'classification' => $this->classification->value,
+            'classification' => $this->classification?->value ?? $this->classification,
             'geometry_type' => $this->geometry_type,
             'srid' => $this->srid,
             'is_active' => $this->is_active,

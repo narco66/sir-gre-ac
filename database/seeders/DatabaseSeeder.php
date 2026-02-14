@@ -58,7 +58,10 @@ class DatabaseSeeder extends Seeder
 
             // 12. SIG et audit
             GisSeeder::class,
+            GisInstitutionalStylesSeeder::class,
+            MapLayersSeeder::class,`r`n            GeoServerSourcesSeeder::class,
             AuditLogsSeeder::class,
         ]);
     }
 }
+

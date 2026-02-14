@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ImportStatus;
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessImportBatch;
 use App\Models\Dataset;
 use App\Models\ImportBatch;
-use App\Jobs\ProcessImportBatch;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportController extends Controller
@@ -18,8 +19,7 @@ class ImportController extends Controller
     {
         $this->authorize('viewAny', ImportBatch::class);
 
-        $query = ImportBatch::with(['dataset', 'triggeredBy'])
-            ->latest();
+        $query = ImportBatch::with(['dataset', 'triggeredBy'])->latest();
 
         if ($request->filled('dataset_id')) {
             $query->where('dataset_id', $request->dataset_id);
@@ -29,19 +29,16 @@ class ImportController extends Controller
             $query->where('status', $request->status);
         }
 
-        // Filtrer par institution si non admin technique
         if (!auth()->user()->hasRole('admin_technical')) {
             $query->whereHas('dataset', function ($q) {
                 $q->where('institution_id', auth()->user()->institution_id);
             });
         }
 
-        $imports = $query->paginate(20)->withQueryString();
-
         return view('admin.imports.index', [
-            'imports' => $imports,
+            'imports' => $query->paginate(20)->withQueryString(),
             'datasets' => Dataset::orderBy('title')->get(),
-            'statuses' => \App\Enums\ImportStatus::cases(),
+            'statuses' => ImportStatus::cases(),
         ]);
     }
 
@@ -51,7 +48,6 @@ class ImportController extends Controller
 
         return view('admin.imports.create', [
             'datasets' => Dataset::where('institution_id', auth()->user()->institution_id)
-                ->orWhereHas('institution', fn($q) => $q->whereNull('id'))
                 ->orderBy('title')
                 ->get(),
             'selectedDataset' => $request->dataset_id ? Dataset::find($request->dataset_id) : null,
@@ -64,65 +60,49 @@ class ImportController extends Controller
 
         $validated = $request->validate([
             'dataset_id' => 'required|exists:datasets,id',
-            'file' => 'required|file|mimes:csv,xlsx,xls|max:51200', // 50MB max
-            'file_format' => 'required|in:csv,excel',
+            'file' => 'required|file|mimes:csv,xlsx,xls|max:51200',
+            'file_format' => 'required|in:csv,excel,xlsx,xls',
             'mapping' => 'nullable|array',
             'skip_header' => 'boolean',
             'date_format' => 'nullable|string|max:50',
-        ], [
-            'dataset_id.required' => 'Le dataset est obligatoire.',
-            'dataset_id.exists' => 'Le dataset sélectionné est invalide.',
-            'file.required' => 'Le fichier d’import est obligatoire.',
-            'file.file' => 'Le fichier d’import est invalide.',
-            'file.mimes' => 'Le fichier doit être au format CSV ou Excel.',
-            'file.max' => 'Le fichier ne doit pas dépasser 50 Mo.',
-            'file_format.required' => 'Le format de fichier est obligatoire.',
-            'file_format.in' => 'Le format de fichier est invalide.',
-            'mapping.array' => 'Le mapping doit être un tableau.',
-            'skip_header.boolean' => 'Le champ entête doit être un booléen.',
-            'date_format.string' => 'Le format de date doit être du texte.',
-            'date_format.max' => 'Le format de date ne doit pas dépasser 50 caractères.',
         ]);
 
-        // Stocker le fichier
         $path = $request->file('file')->store('imports', 'local');
+        $fileType = $validated['file_format'] === 'excel' ? 'xlsx' : $validated['file_format'];
 
-        // Créer le batch d'import
         $import = ImportBatch::create([
             'dataset_id' => $validated['dataset_id'],
             'triggered_by_user_id' => auth()->id(),
             'file_path' => $path,
-            'file_name' => $request->file('file')->getClientOriginalName(),
-            'file_format' => $validated['file_format'],
-            'status' => \App\Enums\ImportStatus::PENDING,
-            'config' => [
+            'original_filename' => $request->file('file')->getClientOriginalName(),
+            'file_type' => $fileType,
+            'status' => ImportStatus::PENDING,
+            'import_config' => [
                 'mapping' => $validated['mapping'] ?? [],
                 'skip_header' => $validated['skip_header'] ?? true,
                 'date_format' => $validated['date_format'] ?? 'Y-m-d H:i:s',
             ],
             'rows_total' => 0,
             'rows_processed' => 0,
-            'rows_success' => 0,
-            'rows_failed' => 0,
+            'rows_inserted' => 0,
+            'rows_updated' => 0,
+            'rows_skipped' => 0,
+            'rows_error' => 0,
         ]);
 
-        // Lancer le job de traitement
         ProcessImportBatch::dispatch($import);
 
         return redirect()
             ->route('admin.imports.show', $import)
-            ->with('success', 'Import démarré. Vous serez notifié une fois le traitement terminé.');
+            ->with('success', 'Import demarre. Le traitement est en cours.');
     }
 
     public function show(ImportBatch $import): View
     {
         $this->authorize('view', $import);
-
         $import->load(['dataset', 'triggeredBy']);
 
-        return view('admin.imports.show', [
-            'import' => $import,
-        ]);
+        return view('admin.imports.show', ['import' => $import]);
     }
 
     public function cancel(ImportBatch $import): RedirectResponse
@@ -130,15 +110,15 @@ class ImportController extends Controller
         $this->authorize('cancel', $import);
 
         if ($import->isComplete()) {
-            return back()->with('error', 'Cet import est déjà terminé.');
+            return back()->with('error', 'Cet import est deja termine.');
         }
 
         $import->update([
-            'status' => \App\Enums\ImportStatus::CANCELLED,
+            'status' => ImportStatus::CANCELLED,
             'completed_at' => now(),
         ]);
 
-        return back()->with('success', 'Import annulé.');
+        return back()->with('success', 'Import annule.');
     }
 
     public function retry(ImportBatch $import): RedirectResponse
@@ -149,38 +129,35 @@ class ImportController extends Controller
             return back()->with('error', 'Cet import est encore en cours.');
         }
 
-        // Réinitialiser le batch
         $import->update([
-            'status' => \App\Enums\ImportStatus::PENDING,
+            'status' => ImportStatus::PENDING,
             'rows_processed' => 0,
-            'rows_success' => 0,
-            'rows_failed' => 0,
-            'errors' => null,
+            'rows_inserted' => 0,
+            'rows_updated' => 0,
+            'rows_skipped' => 0,
+            'rows_error' => 0,
+            'error_summary' => null,
             'completed_at' => null,
         ]);
 
-        // Relancer le job
         ProcessImportBatch::dispatch($import);
 
-        return back()->with('success', 'Import relancé.');
+        return back()->with('success', 'Import relance.');
     }
 
     public function downloadErrors(ImportBatch $import): StreamedResponse
     {
         $this->authorize('view', $import);
 
-        if (empty($import->errors)) {
-            abort(404, 'Aucune erreur à télécharger.');
+        if (empty($import->error_summary)) {
+            abort(404, 'Aucune erreur a telecharger.');
         }
 
         return response()->streamDownload(function () use ($import) {
             $output = fopen('php://output', 'w');
-
-            // En-tête
             fputcsv($output, ['Ligne', 'Colonne', 'Message', 'Valeur']);
 
-            // Erreurs
-            foreach ($import->errors as $error) {
+            foreach ($import->error_summary as $error) {
                 fputcsv($output, [
                     $error['row'] ?? '-',
                     $error['column'] ?? '-',
@@ -190,8 +167,6 @@ class ImportController extends Controller
             }
 
             fclose($output);
-        }, "import-{$import->id}-errors.csv", [
-            'Content-Type' => 'text/csv',
-        ]);
+        }, "import-{$import->id}-errors.csv", ['Content-Type' => 'text/csv']);
     }
 }

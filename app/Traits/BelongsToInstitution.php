@@ -8,17 +8,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Trait pour les modÃ¨les appartenant Ã  une institution
- * GÃ¨re le multi-tenant lÃ©ger via filtres
+ * Trait pour les modèles appartenant à une institution.
+ * Gère le multi-tenant léger via filtres.
  */
 trait BelongsToInstitution
 {
     /**
-     * Boot the trait - ajoute un scope global pour filtrer par institution
+     * Boot the trait - auto-assign institution on create.
      */
     public static function bootBelongsToInstitution(): void
     {
-        // Auto-assign institution on create
         static::creating(function ($model) {
             if (empty($model->institution_id) && Auth::check()) {
                 $model->institution_id = Auth::user()->institution_id;
@@ -27,7 +26,7 @@ trait BelongsToInstitution
     }
 
     /**
-     * Relation vers l'institution propriÃ©taire
+     * Relation vers l'institution propriétaire.
      */
     public function institution(): BelongsTo
     {
@@ -35,7 +34,7 @@ trait BelongsToInstitution
     }
 
     /**
-     * Scope pour filtrer par institution
+     * Scope pour filtrer par institution.
      */
     public function scopeForInstitution(Builder $query, ?int $institutionId = null): Builder
     {
@@ -49,7 +48,7 @@ trait BelongsToInstitution
     }
 
     /**
-     * Scope pour filtrer par institutions multiples
+     * Scope pour filtrer par institutions multiples.
      */
     public function scopeForInstitutions(Builder $query, array $institutionIds): Builder
     {
@@ -57,7 +56,7 @@ trait BelongsToInstitution
     }
 
     /**
-     * VÃ©rifie si le modÃ¨le appartient Ã  l'institution de l'utilisateur courant
+     * Vérifie si le modèle appartient à l'institution de l'utilisateur courant.
      */
     public function belongsToCurrentUserInstitution(): bool
     {
@@ -69,7 +68,7 @@ trait BelongsToInstitution
     }
 
     /**
-     * VÃ©rifie si l'utilisateur peut accÃ©der Ã  ce modÃ¨le selon son institution
+     * Vérifie si l'utilisateur peut accéder à ce modèle selon son institution.
      */
     public function isAccessibleByUser(?object $user = null): bool
     {
@@ -79,18 +78,14 @@ trait BelongsToInstitution
             return false;
         }
 
-        // Admin technique peut tout voir
         if ($user->hasRole('admin_technical')) {
             return true;
         }
 
-        // MÃªme institution
         if ($this->institution_id === $user->institution_id) {
             return true;
         }
 
-        // TODO: Ajouter logique pour institutions partenaires
-
-        return false;
+        return Institution::hasActivePartnership($user->institution_id, $this->institution_id);
     }
 }

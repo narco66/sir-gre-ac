@@ -48,6 +48,15 @@ class GisLayer extends Model
         'status',
         'metadata',
         'last_synced_at',
+        // Legacy compatibility (old admin/API payloads).
+        'layer_name',
+        'layer_type',
+        'style_name',
+        'is_active',
+        'is_queryable',
+        'geoserver_published',
+        'geoserver_synced_at',
+        'table_name',
     ];
 
     protected function casts(): array
@@ -131,6 +140,88 @@ class GisLayer extends Model
     public function isActive(): bool
     {
         return $this->status === 'active';
+    }
+
+    public function getLayerNameAttribute(): string
+    {
+        return $this->geoserver_layer_name ?? $this->code;
+    }
+
+    public function setLayerNameAttribute(mixed $value): void
+    {
+        $layerName = is_string($value) ? trim($value) : (string) $value;
+        $this->attributes['geoserver_layer_name'] = $layerName;
+    }
+
+    public function getLayerTypeAttribute(): string
+    {
+        return $this->metadata['layer_type'] ?? ($this->wfs_enabled ? 'vector' : 'wms');
+    }
+
+    public function setLayerTypeAttribute(mixed $value): void
+    {
+        $layerType = is_string($value) ? trim($value) : (string) $value;
+        $metadata = $this->metadata ?? [];
+        $metadata['layer_type'] = $layerType;
+        $this->attributes['metadata'] = json_encode($metadata, JSON_UNESCAPED_UNICODE);
+    }
+
+    public function getStyleNameAttribute(): ?string
+    {
+        return $this->style_config['default_style'] ?? null;
+    }
+
+    public function setStyleNameAttribute(mixed $value): void
+    {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        $styleConfig = $this->style_config ?? [];
+        $styleConfig['default_style'] = $value;
+        $this->attributes['style_config'] = json_encode($styleConfig, JSON_UNESCAPED_UNICODE);
+    }
+
+    public function getIsActiveAttribute(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    public function setIsActiveAttribute(mixed $value): void
+    {
+        $this->attributes['status'] = filter_var($value, FILTER_VALIDATE_BOOL) ? 'active' : 'inactive';
+    }
+
+    public function getGeoserverPublishedAttribute(): bool
+    {
+        return $this->last_synced_at !== null;
+    }
+
+    public function setGeoserverPublishedAttribute(mixed $value): void
+    {
+        if (filter_var($value, FILTER_VALIDATE_BOOL) && $this->last_synced_at === null) {
+            $this->attributes['last_synced_at'] = now();
+        }
+    }
+
+    public function getGeoserverSyncedAtAttribute(): mixed
+    {
+        return $this->last_synced_at;
+    }
+
+    public function setGeoserverSyncedAtAttribute(mixed $value): void
+    {
+        $this->attributes['last_synced_at'] = $value;
+    }
+
+    public function getTableNameAttribute(): string
+    {
+        return $this->source_table;
+    }
+
+    public function setTableNameAttribute(mixed $value): void
+    {
+        $this->attributes['source_table'] = is_string($value) ? trim($value) : (string) $value;
     }
 
     public function getWmsUrlAttribute(): ?string

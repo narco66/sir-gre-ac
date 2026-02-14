@@ -43,7 +43,7 @@ class StationController extends Controller
         }
 
         if ($request->boolean('active_only')) {
-            $query->where('is_active', true);
+            $query->where('status', 'active');
         }
 
         if ($request->filled('bbox')) {
@@ -72,12 +72,14 @@ class StationController extends Controller
             'altitude' => 'nullable|numeric',
             'country_id' => 'required|exists:countries,id',
             'basin_id' => 'nullable|exists:basins,id',
-            'institution_id' => 'nullable|exists:institutions,id',
-            'waterbody' => 'nullable|string|max:255',
-            'operator' => 'nullable|string|max:255',
-            'installation_date' => 'nullable|date',
+            'institution_id' => 'required|exists:institutions,id',
             'is_active' => 'boolean',
         ]);
+
+        if (array_key_exists('is_active', $validated)) {
+            $validated['status'] = $validated['is_active'] ? 'active' : 'inactive';
+            unset($validated['is_active']);
+        }
 
         $station = Station::create($validated);
         $station->load(['country', 'basin', 'institution']);
@@ -87,7 +89,7 @@ class StationController extends Controller
 
     public function show(Station $station): StationResource
     {
-        $station->load(['country', 'basin', 'institution', 'dataset']);
+        $station->load(['country', 'basin', 'institution']);
         $station->loadCount('measurements');
 
         return new StationResource($station);
@@ -105,12 +107,14 @@ class StationController extends Controller
             'altitude' => 'nullable|numeric',
             'country_id' => 'sometimes|required|exists:countries,id',
             'basin_id' => 'nullable|exists:basins,id',
-            'institution_id' => 'nullable|exists:institutions,id',
-            'waterbody' => 'nullable|string|max:255',
-            'operator' => 'nullable|string|max:255',
-            'installation_date' => 'nullable|date',
+            'institution_id' => 'sometimes|required|exists:institutions,id',
             'is_active' => 'boolean',
         ]);
+
+        if (array_key_exists('is_active', $validated)) {
+            $validated['status'] = $validated['is_active'] ? 'active' : 'inactive';
+            unset($validated['is_active']);
+        }
 
         $station->update($validated);
         $station->load(['country', 'basin', 'institution']);
@@ -155,7 +159,7 @@ class StationController extends Controller
         $query = Station::query();
 
         if ($request->boolean('active_only')) {
-            $query->where('is_active', true);
+            $query->where('status', 'active');
         }
 
         if ($request->filled('type')) {
@@ -178,7 +182,7 @@ class StationController extends Controller
                     'id' => $station->id,
                     'name' => $station->name,
                     'code' => $station->code,
-                    'type' => $station->type->value,
+                    'type' => $station->type?->value ?? (string) $station->type,
                     'is_active' => $station->is_active,
                     'altitude' => $station->altitude,
                 ],

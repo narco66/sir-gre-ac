@@ -14,6 +14,7 @@ return [
         'indicators' => 'Indicators',
         'api' => 'API',
         'documentation' => 'Documentation',
+        'states' => 'Member states',
         'contact' => 'Contact',
     ],
     'ui' => [

@@ -8,12 +8,14 @@ use App\Models\ImportBatch;
 use App\Models\Infrastructure;
 use App\Models\Measurement;
 use App\Models\Station;
+use App\Models\SyncRun;
 use App\Policies\DatasetPolicy;
 use App\Policies\GisLayerPolicy;
 use App\Policies\ImportBatchPolicy;
 use App\Policies\InfrastructurePolicy;
 use App\Policies\MeasurementPolicy;
 use App\Policies\StationPolicy;
+use App\Policies\SyncRunPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -32,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
         ImportBatch::class => ImportBatchPolicy::class,
         Measurement::class => MeasurementPolicy::class,
         GisLayer::class => GisLayerPolicy::class,
+        SyncRun::class => SyncRunPolicy::class,
     ];
 
     /**
@@ -47,26 +50,23 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Configurer le rate limiting pour l'API
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(config('sirgre.api.rate_limit', 60))
                 ->by($request->user()?->id ?: $request->ip());
         });
 
-        // Enregistrer les policies
+        RateLimiter::for('sync-geoserver', function (object $job) {
+            return Limit::perMinute(20)->by('geoserver-sync');
+        });
+
         foreach ($this->policies as $model => $policy) {
             Gate::policy($model, $policy);
         }
 
-        // Gate globale pour les super admins
         Gate::before(function ($user, $ability) {
-            // Super admin bypass (optionnel, décommenter si nécessaire)
-            // if ($user->hasRole('super_admin')) {
-            //     return true;
-            // }
+            // Super admin bypass optionnel.
         });
 
-        // Gates additionnelles
         Gate::define('access-admin', function ($user) {
             return $user->hasAnyRole(['admin_technical', 'admin_functional', 'admin']);
         });
@@ -81,8 +81,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('manage-users', function ($user) {
-            return $user->hasRole('admin_technical') ||
-                   ($user->hasRole('admin_functional') && $user->can('users.create'));
+            return $user->hasRole('admin_technical')
+                || ($user->hasRole('admin_functional') && $user->can('users.create'));
+        });
+
+        Gate::define('manage-sync', function ($user) {
+            return $user->can('sync.manage') || $user->hasAnyRole(['admin_technical', 'admin_sig']);
         });
 
         Gate::define('sync-geoserver', function ($user) {

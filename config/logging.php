@@ -123,6 +123,14 @@ return [
             'handler' => NullHandler::class,
         ],
 
+
+        'sync' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/sync.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'days' => env('LOG_DAILY_DAYS', 14),
+            'replace_placeholders' => true,
+        ],
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],
@@ -130,3 +138,4 @@ return [
     ],
 
 ];
+

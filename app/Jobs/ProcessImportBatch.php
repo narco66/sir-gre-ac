@@ -16,14 +16,13 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use League\Csv\Reader;
 
 class ProcessImportBatch implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
-    public int $timeout = 3600; // 1 heure
+    public int $timeout = 3600;
 
     public function __construct(
         public ImportBatch $batch
@@ -38,37 +37,28 @@ class ProcessImportBatch implements ShouldQueue
             ]);
 
             $filePath = Storage::disk('local')->path($this->batch->file_path);
-
             if (!file_exists($filePath)) {
-                $message = "Fichier introuvable: {$this->batch->file_path}";
-                $this->batch->update([
-                    'status' => ImportStatus::FAILED,
-                    'completed_at' => now(),
-                    'errors' => array_merge($this->batch->errors ?? [], [
-                        ['message' => $message, 'row' => null],
-                    ]),
-                ]);
-
-                Log::warning("Import batch {$this->batch->id} aborted: {$message}");
+                $this->failBatch("Fichier introuvable: {$this->batch->file_path}");
                 return;
             }
 
-            $config = $this->batch->config ?? [];
-            $format = $this->batch->file_format;
+            $config = $this->batch->import_config ?? [];
+            $format = $this->batch->file_type;
 
             if ($format === 'csv') {
                 $this->processCsv($filePath, $config);
-            } elseif (in_array($format, ['excel', 'xlsx', 'xls'])) {
+            } elseif (in_array($format, ['excel', 'xlsx', 'xls'], true)) {
                 $this->processExcel($filePath, $config);
             } else {
-                throw new \Exception("Format non supporté: {$format}");
+                throw new \RuntimeException("Format non supporte: {$format}");
             }
 
-            // Déterminer le statut final
             $finalStatus = ImportStatus::SUCCESS;
-            if ($this->batch->rows_failed > 0 && $this->batch->rows_success > 0) {
+            $successCount = $this->batch->rows_inserted + $this->batch->rows_updated;
+
+            if ($this->batch->rows_error > 0 && $successCount > 0) {
                 $finalStatus = ImportStatus::PARTIAL;
-            } elseif ($this->batch->rows_failed > 0 && $this->batch->rows_success === 0) {
+            } elseif ($this->batch->rows_error > 0 && $successCount === 0) {
                 $finalStatus = ImportStatus::FAILED;
             }
 
@@ -80,141 +70,74 @@ class ProcessImportBatch implements ShouldQueue
             Log::info("Import batch {$this->batch->id} completed", [
                 'status' => $finalStatus->value,
                 'rows_total' => $this->batch->rows_total,
-                'rows_success' => $this->batch->rows_success,
-                'rows_failed' => $this->batch->rows_failed,
+                'rows_inserted' => $this->batch->rows_inserted,
+                'rows_updated' => $this->batch->rows_updated,
+                'rows_error' => $this->batch->rows_error,
             ]);
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error("Import batch {$this->batch->id} failed: {$e->getMessage()}");
-
-            $this->batch->update([
-                'status' => ImportStatus::FAILED,
-                'completed_at' => now(),
-                'errors' => array_merge($this->batch->errors ?? [], [
-                    ['message' => $e->getMessage(), 'row' => null],
-                ]),
-            ]);
-
+            $this->failBatch($e->getMessage());
             throw $e;
         }
     }
 
     protected function processCsv(string $filePath, array $config): void
     {
-        $csv = Reader::createFromPath($filePath, 'r');
-        $csv->setHeaderOffset($config['skip_header'] ?? true ? 0 : null);
-
-        $records = $csv->getRecords();
-        $total = iterator_count($csv->getRecords());
-
-        $this->batch->update(['rows_total' => $total]);
-
+        $records = $this->readCsvRecords($filePath, (bool) ($config['skip_header'] ?? true));
+        $this->batch->update(['rows_total' => count($records)]);
         $mapping = $config['mapping'] ?? $this->getDefaultMapping();
         $dateFormat = $config['date_format'] ?? 'Y-m-d H:i:s';
-        $errors = [];
-        $processed = 0;
-        $success = 0;
-        $failed = 0;
 
-        // Cache pour les lookups
+        $processed = 0;
+        $inserted = 0;
+        $errorsCount = 0;
+        $errors = [];
+
         $stationsCache = [];
         $parametersCache = [];
         $unitsCache = [];
 
         DB::beginTransaction();
-
         try {
             foreach ($records as $offset => $record) {
-                $rowNumber = $offset + 2; // +1 pour 0-indexed, +1 pour header
+                $rowNumber = $offset + 2;
 
                 try {
                     $data = $this->mapRecord($record, $mapping);
+                    $stationId = $this->resolveStationId($data, $stationsCache);
+                    $parameterId = $this->resolveParameterId($data, $parametersCache);
+                    $unitId = $this->resolveUnitId($data, $unitsCache);
+                    $measuredAt = $this->parseMeasuredAt($data['measured_at'] ?? '', $dateFormat);
 
-                    // Résoudre la station
-                    $stationKey = $data['station_code'] ?? $data['station_id'] ?? null;
-                    if (!$stationKey) {
-                        throw new \Exception("Station non spécifiée");
-                    }
-
-                    if (!isset($stationsCache[$stationKey])) {
-                        $station = is_numeric($stationKey)
-                            ? Station::find($stationKey)
-                            : Station::where('code', $stationKey)->first();
-
-                        if (!$station) {
-                            throw new \Exception("Station introuvable: {$stationKey}");
-                        }
-                        $stationsCache[$stationKey] = $station->id;
-                    }
-
-                    // Résoudre le paramètre
-                    $paramKey = $data['parameter_code'] ?? $data['parameter_id'] ?? null;
-                    if (!$paramKey) {
-                        throw new \Exception("Paramètre non spécifié");
-                    }
-
-                    if (!isset($parametersCache[$paramKey])) {
-                        $param = is_numeric($paramKey)
-                            ? Parameter::find($paramKey)
-                            : Parameter::where('code', $paramKey)->first();
-
-                        if (!$param) {
-                            throw new \Exception("Paramètre introuvable: {$paramKey}");
-                        }
-                        $parametersCache[$paramKey] = $param->id;
-                    }
-
-                    // Résoudre l'unité
-                    $unitKey = $data['unit_symbol'] ?? $data['unit_id'] ?? null;
-                    if ($unitKey && !isset($unitsCache[$unitKey])) {
-                        $unit = is_numeric($unitKey)
-                            ? Unit::find($unitKey)
-                            : Unit::where('symbol', $unitKey)->first();
-
-                        if ($unit) {
-                            $unitsCache[$unitKey] = $unit->id;
-                        }
-                    }
-
-                    // Parser la date
-                    $measuredAt = \DateTime::createFromFormat($dateFormat, $data['measured_at'] ?? '');
-                    if (!$measuredAt) {
-                        $measuredAt = new \DateTime($data['measured_at']);
-                    }
-
-                    // Créer la mesure
                     Measurement::create([
-                        'station_id' => $stationsCache[$stationKey],
+                        'station_id' => $stationId,
                         'dataset_id' => $this->batch->dataset_id,
-                        'parameter_id' => $parametersCache[$paramKey],
-                        'unit_id' => $unitsCache[$unitKey] ?? null,
+                        'parameter_id' => $parameterId,
+                        'unit_id' => $unitId,
                         'measured_at' => $measuredAt,
                         'value' => (float) $data['value'],
                         'quality_flag' => $data['quality_flag'] ?? null,
                         'validation_status' => 'proposed',
-                        'remarks' => $data['remarks'] ?? null,
+                        'quality_comment' => $data['remarks'] ?? null,
                         'import_batch_id' => $this->batch->id,
                     ]);
 
-                    $success++;
-
-                } catch (\Exception $e) {
-                    $failed++;
+                    $inserted++;
+                } catch (\Throwable $e) {
+                    $errorsCount++;
                     $errors[] = [
                         'row' => $rowNumber,
                         'message' => $e->getMessage(),
-                        'value' => json_encode($record),
+                        'value' => json_encode($record, JSON_UNESCAPED_UNICODE),
                     ];
                 }
 
                 $processed++;
-
-                // Mettre à jour la progression tous les 100 enregistrements
                 if ($processed % 100 === 0) {
                     $this->batch->update([
                         'rows_processed' => $processed,
-                        'rows_success' => $success,
-                        'rows_failed' => $failed,
+                        'rows_inserted' => $inserted,
+                        'rows_error' => $errorsCount,
                     ]);
                 }
             }
@@ -223,12 +146,13 @@ class ProcessImportBatch implements ShouldQueue
 
             $this->batch->update([
                 'rows_processed' => $processed,
-                'rows_success' => $success,
-                'rows_failed' => $failed,
-                'errors' => $errors,
+                'rows_inserted' => $inserted,
+                'rows_updated' => 0,
+                'rows_skipped' => 0,
+                'rows_error' => $errorsCount,
+                'error_summary' => $errors,
             ]);
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
             throw $e;
         }
@@ -236,9 +160,44 @@ class ProcessImportBatch implements ShouldQueue
 
     protected function processExcel(string $filePath, array $config): void
     {
-        // Utiliser Maatwebsite Excel
-        // Pour l'instant, convertir en CSV et traiter
-        throw new \Exception("Import Excel non encore implémenté. Veuillez utiliser le format CSV.");
+        throw new \RuntimeException('Import Excel non implemente. Utiliser CSV.');
+    }
+
+    /**
+     * Read CSV with optional League\Csv support and a native fallback.
+     */
+    protected function readCsvRecords(string $filePath, bool $skipHeader = true): array
+    {
+        if (class_exists(\League\Csv\Reader::class)) {
+            /** @var \League\Csv\Reader $csv */
+            $csv = \League\Csv\Reader::createFromPath($filePath, 'r');
+            $csv->setHeaderOffset($skipHeader ? 0 : null);
+            return iterator_to_array($csv->getRecords(), false);
+        }
+
+        $handle = fopen($filePath, 'r');
+        if ($handle === false) {
+            throw new \RuntimeException("Impossible de lire le fichier CSV: {$filePath}");
+        }
+
+        $records = [];
+        $header = null;
+
+        if ($skipHeader) {
+            $header = fgetcsv($handle) ?: null;
+        }
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if ($header && count($header) === count($row)) {
+                $records[] = array_combine($header, $row) ?: $row;
+            } else {
+                $records[] = $row;
+            }
+        }
+
+        fclose($handle);
+
+        return $records;
     }
 
     protected function mapRecord(array $record, array $mapping): array
@@ -247,9 +206,9 @@ class ProcessImportBatch implements ShouldQueue
 
         foreach ($mapping as $field => $column) {
             if (isset($record[$column])) {
-                $result[$field] = trim($record[$column]);
+                $result[$field] = trim((string) $record[$column]);
             } elseif (isset($record[$field])) {
-                $result[$field] = trim($record[$field]);
+                $result[$field] = trim((string) $record[$field]);
             }
         }
 
@@ -269,16 +228,93 @@ class ProcessImportBatch implements ShouldQueue
         ];
     }
 
-    public function failed(\Throwable $exception): void
+    private function resolveStationId(array $data, array &$cache): int
     {
-        Log::error("Import batch job failed: {$exception->getMessage()}");
+        $stationKey = $data['station_code'] ?? $data['station_id'] ?? null;
+        if (!$stationKey) {
+            throw new \RuntimeException('Station non specifiee');
+        }
+
+        if (!isset($cache[$stationKey])) {
+            $station = is_numeric($stationKey)
+                ? Station::find($stationKey)
+                : Station::where('code', $stationKey)->first();
+
+            if (!$station) {
+                throw new \RuntimeException("Station introuvable: {$stationKey}");
+            }
+            $cache[$stationKey] = $station->id;
+        }
+
+        return $cache[$stationKey];
+    }
+
+    private function resolveParameterId(array $data, array &$cache): int
+    {
+        $paramKey = $data['parameter_code'] ?? $data['parameter_id'] ?? null;
+        if (!$paramKey) {
+            throw new \RuntimeException('Parametre non specifie');
+        }
+
+        if (!isset($cache[$paramKey])) {
+            $param = is_numeric($paramKey)
+                ? Parameter::find($paramKey)
+                : Parameter::where('code', $paramKey)->first();
+
+            if (!$param) {
+                throw new \RuntimeException("Parametre introuvable: {$paramKey}");
+            }
+            $cache[$paramKey] = $param->id;
+        }
+
+        return $cache[$paramKey];
+    }
+
+    private function resolveUnitId(array $data, array &$cache): ?int
+    {
+        $unitKey = $data['unit_symbol'] ?? $data['unit_id'] ?? null;
+        if (!$unitKey) {
+            return null;
+        }
+
+        if (!isset($cache[$unitKey])) {
+            $unit = is_numeric($unitKey)
+                ? Unit::find($unitKey)
+                : Unit::where('symbol', $unitKey)->first();
+
+            if ($unit) {
+                $cache[$unitKey] = $unit->id;
+            }
+        }
+
+        return $cache[$unitKey] ?? null;
+    }
+
+    private function parseMeasuredAt(string $value, string $dateFormat): \DateTime
+    {
+        $measuredAt = \DateTime::createFromFormat($dateFormat, $value);
+        if ($measuredAt === false) {
+            $measuredAt = new \DateTime($value);
+        }
+
+        return $measuredAt;
+    }
+
+    private function failBatch(string $message): void
+    {
+        $errors = $this->batch->error_summary ?? [];
+        $errors[] = ['message' => $message, 'row' => null];
 
         $this->batch->update([
             'status' => ImportStatus::FAILED,
             'completed_at' => now(),
-            'errors' => array_merge($this->batch->errors ?? [], [
-                ['message' => "Job failed: {$exception->getMessage()}", 'row' => null],
-            ]),
+            'error_summary' => $errors,
         ]);
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        Log::error("Import batch job failed: {$exception->getMessage()}");
+        $this->failBatch("Job failed: {$exception->getMessage()}");
     }
 }

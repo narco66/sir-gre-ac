@@ -141,7 +141,7 @@ class StationController extends Controller
         $station = Station::create($request->validated());
 
         return redirect()
-            ->route('admin.stations.show', $station)
+            ->route('admin.stations.show', ['station' => $station->id, 'created' => 1])
             ->with('success', 'Station créée avec succès.');
     }
 

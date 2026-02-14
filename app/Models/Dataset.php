@@ -9,6 +9,7 @@ use App\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -39,6 +40,9 @@ class Dataset extends Model
         'record_count',
         'download_count',
         'view_count',
+        'version',
+        'published_at',
+        'retired_at',
     ];
 
     protected function casts(): array
@@ -55,6 +59,9 @@ class Dataset extends Model
             'record_count' => 'integer',
             'download_count' => 'integer',
             'view_count' => 'integer',
+            'version' => 'integer',
+            'published_at' => 'datetime',
+            'retired_at' => 'datetime',
         ];
     }
 
@@ -82,6 +89,12 @@ class Dataset extends Model
     public function measurements(): HasMany
     {
         return $this->hasMany(Measurement::class);
+    }
+
+    public function stations(): BelongsToMany
+    {
+        return $this->belongsToMany(Station::class, 'measurements', 'dataset_id', 'station_id')
+            ->distinct();
     }
 
     public function qualityResults(): HasMany

@@ -5,6 +5,12 @@
 
 @section('content')
 <div class="space-y-6">
+    @if(request()->boolean('created'))
+        <div class="alert-success" role="status">
+            Station créée avec succès.
+        </div>
+    @endif
+
     <!-- Header -->
     <div class="bg-white rounded-lg shadow p-6">
         <div class="flex items-start justify-between">

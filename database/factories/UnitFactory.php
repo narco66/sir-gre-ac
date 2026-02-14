@@ -9,19 +9,22 @@ class UnitFactory extends Factory
     public function definition(): array
     {
         $units = [
-            ['name' => 'Mètre cube par seconde', 'symbol' => 'm3/s', 'category' => 'debit'],
-            ['name' => 'Millimètre', 'symbol' => 'mm', 'category' => 'longueur'],
-            ['name' => 'Degré Celsius', 'symbol' => '°C', 'category' => 'temperature'],
-            ['name' => 'Milligramme par litre', 'symbol' => 'mg/L', 'category' => 'concentration'],
+            ['code' => 'M3S', 'name' => 'Metre cube par seconde', 'symbol' => 'm3/s', 'dimension' => 'flow'],
+            ['code' => 'MM', 'name' => 'Millimetre', 'symbol' => 'mm', 'dimension' => 'length'],
+            ['code' => 'DEGC', 'name' => 'Degre Celsius', 'symbol' => 'degC', 'dimension' => 'temperature'],
+            ['code' => 'MGL', 'name' => 'Milligramme par litre', 'symbol' => 'mg/L', 'dimension' => 'concentration'],
         ];
 
         $unit = fake()->randomElement($units);
 
         return [
+            'code' => $unit['code'] . '-' . strtoupper(fake()->lexify('??')),
             'name' => $unit['name'],
             'symbol' => $unit['symbol'],
-            'category' => $unit['category'],
+            'dimension' => $unit['dimension'],
+            'conversion_factor' => 1,
             'description' => fake()->sentence(),
+            'is_active' => true,
         ];
     }
 }

@@ -24,24 +24,26 @@ class StationFactory extends Factory
             'country_id' => Country::factory(),
             'basin_id' => null,
             'institution_id' => Institution::factory(),
-            'waterbody' => fake()->optional()->word(),
-            'operator' => fake()->optional()->company(),
-            'installation_date' => fake()->optional()->dateTimeBetween('-30 years', '-1 year'),
-            'is_active' => true,
+            'start_date' => fake()->optional()->dateTimeBetween('-30 years', '-1 year'),
+            'status' => 'active',
+            'metadata' => [
+                'waterbody' => fake()->optional()->word(),
+                'operator' => fake()->optional()->company(),
+            ],
         ];
     }
 
     public function active(): static
     {
         return $this->state(fn (array $attributes) => [
-            'is_active' => true,
+            'status' => 'active',
         ]);
     }
 
     public function inactive(): static
     {
         return $this->state(fn (array $attributes) => [
-            'is_active' => false,
+            'status' => 'inactive',
         ]);
     }
 }

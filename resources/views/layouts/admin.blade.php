@@ -90,14 +90,76 @@
                     </li>
 
                     <li>
-                        <a href="{{ route('admin.gis-layers.index') }}" class="admin-nav-link {{ request()->routeIs('admin.gis-layers.*') ? 'is-active' : '' }}">
+                        <a href="{{ route('states.index') }}" class="admin-nav-link {{ request()->routeIs('states.*') ? 'is-active' : '' }}">
                             <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h18M3 12h18M3 17h18"></path>
                             </svg>
-                            Couches SIG
+                            Etats membres
                         </a>
                     </li>
+                    @can('gis_layers.view_any')
+                        <li>
+                            <a href="{{ route('admin.gis-layers.index') }}" class="admin-nav-link {{ request()->routeIs('admin.gis-layers.*') ? 'is-active' : '' }}">
+                                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+                                </svg>
+                                Couches SIG
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.styles.index') }}" class="admin-nav-link {{ request()->routeIs('admin.styles.*') ? 'is-active' : '' }}">
+                                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M13 11l-3 3m0 0l-3-3m3 3V8"></path>
+                                </svg>
+                                Styles SLD
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.styles-wizard.index') }}" class="admin-nav-link {{ request()->routeIs('admin.styles-wizard.*') ? 'is-active' : '' }}">
+                                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                                </svg>
+                                Wizard styles/couches
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.layers.index') }}" class="admin-nav-link {{ request()->routeIs('admin.layers.*') ? 'is-active' : '' }}">
+                                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                                </svg>
+                                Catalogue couches
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.layers.zoom-switch') }}" class="admin-nav-link {{ request()->routeIs('admin.layers.zoom-switch') ? 'is-active' : '' }}">
+                                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h7m0 0l-2-2m2 2l-2 2m13 8h-7m0 0l2-2m-2 2l2 2"></path>
+                                </svg>
+                                Bascule zoom
+                            </a>
+                        </li>
+                    @endcan
+                    @can('gis_layers.sync')
+                        <li>
+                            <a href="{{ route('admin.geoserver.index') }}" class="admin-nav-link {{ request()->routeIs('admin.geoserver.*') ? 'is-active' : '' }}">
+                                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"></path>
+                                </svg>
+                                Services OGC
+                            </a>
+                        </li>
+                    @endcan
 
+                    @can('sync.manage')
+                        <li>
+                            <a href="{{ route('admin.sync.index') }}" class="admin-nav-link {{ request()->routeIs('admin.sync.*') ? 'is-active' : '' }}">
+                                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m14.356 2A8 8 0 006.343 6.343M20 20v-5h-.581m0 0a8.003 8.003 0 01-14.357 2m14.357-2H15"></path>
+                                </svg>
+                                Sync GeoServer
+                            </a>
+                        </li>
+                    @endcan
                     <!-- GOUVERNANCE -->
                     <li class="pt-5 pb-2 px-4">
                         <span class="admin-nav-section">Gouvernance</span>
@@ -118,6 +180,15 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
                             </svg>
                             Imports ETL
+                        </a>
+                    </li>
+
+                    <li>
+                        <a href="{{ route('admin.sig-imports.index') }}" class="admin-nav-link {{ request()->routeIs('admin.sig-imports.*') ? 'is-active' : '' }}">
+                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            Imports SIG
                         </a>
                     </li>
 
@@ -187,6 +258,14 @@
                         </a>
                     </li>
 
+                    <li>
+                        <a href="{{ route('admin.settings.institution-partners.index') }}" class="admin-nav-link {{ request()->routeIs('admin.settings.institution-partners.*') ? 'is-active' : '' }}">
+                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5V4h-5M2 20h5V4H2m6 16h8M8 12h8M8 8h8"></path>
+                            </svg>
+                            Partenariats institutions
+                        </a>
+                    </li>
                     <li>
                         <a href="{{ route('admin.settings.users.index') }}" class="admin-nav-link {{ request()->routeIs('admin.settings.users.*') ? 'is-active' : '' }}">
                             <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -305,3 +384,6 @@
     @stack('scripts')
 </body>
 </html>
+
+
+

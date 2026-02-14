@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Modèle Style SLD pour couches SIG
@@ -42,6 +43,11 @@ class GisStyle extends Model
         return $this->belongsToMany(GisLayer::class, 'gis_layer_style')
             ->withPivot('is_default')
             ->withTimestamps();
+    }
+
+    public function versions(): HasMany
+    {
+        return $this->hasMany(GisStyleVersion::class, 'gis_style_id');
     }
 
     // ========================================================================
@@ -87,5 +93,26 @@ class GisStyle extends Model
         }
 
         return null;
+    }
+
+    public function currentHash(): string
+    {
+        return hash('sha256', (string) $this->sld_content);
+    }
+
+    public function nextVersionNumber(): int
+    {
+        return ((int) $this->versions()->max('version')) + 1;
+    }
+
+    public function createVersion(?int $userId = null, array $metadata = []): GisStyleVersion
+    {
+        return $this->versions()->create([
+            'version' => $this->nextVersionNumber(),
+            'hash' => $this->currentHash(),
+            'sld_content' => $this->sld_content,
+            'metadata' => $metadata,
+            'created_by' => $userId,
+        ]);
     }
 }

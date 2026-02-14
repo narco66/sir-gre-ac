@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
 
 /**
  * Modèle Pays
@@ -28,10 +30,18 @@ class Country extends Model
         'code_iso3',
         'code_numeric',
         'name',
+        'slug',
         'name_en',
         'capital',
+        'summary',
+        'bbox',
+        'geoserver_workspace',
+        'geoserver_layer_prefix',
         'is_ceeac_member',
         'is_active',
+        // Legacy aliases kept for compatibility with existing resources/tests.
+        'iso_code',
+        'iso_code_3',
     ];
 
     protected function casts(): array
@@ -39,7 +49,17 @@ class Country extends Model
         return [
             'is_ceeac_member' => 'boolean',
             'is_active' => 'boolean',
+            'bbox' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Country $country): void {
+            if (empty($country->slug) && !empty($country->name)) {
+                $country->slug = Str::slug($country->name);
+            }
+        });
     }
 
     // ========================================================================
@@ -71,6 +91,17 @@ class Country extends Model
         return $this->hasMany(Institution::class, 'country_code', 'code_iso2');
     }
 
+    public function mapLayers(): BelongsToMany
+    {
+        return $this->belongsToMany(MapLayer::class, 'country_layers')
+            ->withTimestamps();
+    }
+
+    public function sigImports(): HasMany
+    {
+        return $this->hasMany(SigImport::class);
+    }
+
     // ========================================================================
     // SCOPES
     // ========================================================================
@@ -97,5 +128,39 @@ class Country extends Model
     public function isCeeacMember(): bool
     {
         return $this->is_ceeac_member;
+    }
+
+    public function getIsoCodeAttribute(): ?string
+    {
+        return $this->attributes['code_iso2'] ?? null;
+    }
+
+    public function setIsoCodeAttribute(?string $value): void
+    {
+        $this->attributes['code_iso2'] = $value;
+    }
+
+    public function getIsoCode3Attribute(): ?string
+    {
+        return $this->attributes['code_iso3'] ?? null;
+    }
+
+    public function setIsoCode3Attribute(?string $value): void
+    {
+        $this->attributes['code_iso3'] = $value;
+    }
+
+    public function getFlagEmojiAttribute(): string
+    {
+        $iso2 = strtoupper((string) $this->code_iso2);
+        if (strlen($iso2) !== 2) {
+            return '';
+        }
+
+        $offset = 127397;
+        $first = '&#' . (ord($iso2[0]) + $offset) . ';';
+        $second = '&#' . (ord($iso2[1]) + $offset) . ';';
+
+        return html_entity_decode($first . $second, ENT_NOQUOTES, 'UTF-8');
     }
 }

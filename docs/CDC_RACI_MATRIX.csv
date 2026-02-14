@@ -1,0 +1,21 @@
+Activité,DATI (Commission),Comité de pilotage,Comité technique,Points focaux nationaux,Équipe dev/ops,Partenaires techniques
+Validation charte gouvernance data,A,R,C,C,I,C
+Définition standards métadonnées ISO-like,A,C,R,C,I,C
+Validation MCD/MLD officiel,A,C,R,C,C,I
+Mise en place référentiels régionaux,A,I,R,C,C,I
+Configuration RBAC régional,A,I,R,C,R,I
+Gestion workflow validation/publish,A,I,R,C,R,I
+Pilotage qualité des données,A,I,R,C,R,C
+Intégration flux nationaux,C,I,R,A,R,C
+Publication couches GeoServer (OGC),I,I,R,C,A,I
+Exploitation plateforme (MCO),I,I,C,I,A,C
+Sécurité opérationnelle (incident response),A,I,R,I,R,C
+Supervision et monitoring (SLA),I,I,C,I,A,C
+Déploiement pilote pays,C,A,R,A,R,C
+Plan de formation régional,C,A,R,A,C,C
+Conduite du changement,C,A,R,A,C,C
+Validation Go/No-Go phase pilote,C,A,R,C,C,I
+Validation généralisation régionale,C,A,R,C,C,I
+Gestion registre des risques,A,C,R,C,C,I
+Production rapports institutionnels,A,C,R,C,C,C
+Validation dossier conformité final,A,A,R,C,C,I

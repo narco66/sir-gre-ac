@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\DataClassification;
 use App\Http\Controllers\Controller;
 use App\Models\Dataset;
 use App\Models\GisLayer;
+use App\Models\GisStyle;
 use App\Services\GeoServerService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
 
 class GisLayerController extends Controller
 {
@@ -20,29 +22,27 @@ class GisLayerController extends Controller
 
     public function index(Request $request): View
     {
-        $query = GisLayer::with(['dataset'])
-            ->latest();
+        $query = GisLayer::with(['dataset'])->latest();
 
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'ilike', "%{$search}%")
-                  ->orWhere('layer_name', 'ilike', "%{$search}%");
+                    ->orWhere('geoserver_layer_name', 'ilike', "%{$search}%")
+                    ->orWhere('code', 'ilike', "%{$search}%");
             });
         }
 
         if ($request->filled('layer_type')) {
-            $query->where('layer_type', $request->layer_type);
+            $query->whereRaw("metadata->>'layer_type' = ?", [$request->layer_type]);
         }
 
         if ($request->filled('is_active')) {
-            $query->where('is_active', $request->is_active === '1');
+            $query->where('status', $request->is_active === '1' ? 'active' : 'inactive');
         }
 
-        $layers = $query->paginate(20)->withQueryString();
-
         return view('admin.gis-layers.index', [
-            'layers' => $layers,
+            'layers' => $query->paginate(20)->withQueryString(),
             'layerTypes' => ['vector', 'raster', 'wms', 'wfs'],
         ]);
     }
@@ -51,71 +51,36 @@ class GisLayerController extends Controller
     {
         return view('admin.gis-layers.create', [
             'datasets' => Dataset::orderBy('title')->get(),
+            'styles' => GisStyle::where('is_active', true)->orderBy('name')->get(),
             'layerTypes' => ['vector', 'raster', 'wms', 'wfs'],
-            'classifications' => \App\Enums\DataClassification::cases(),
+            'classifications' => DataClassification::cases(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'layer_name' => 'required|string|max:100|unique:gis_layers',
-            'layer_type' => 'required|in:vector,raster,wms,wfs',
-            'description' => 'nullable|string',
-            'dataset_id' => 'nullable|exists:datasets,id',
-            'classification' => 'required|in:' . implode(',', array_column(\App\Enums\DataClassification::cases(), 'value')),
-            'geometry_type' => 'nullable|string|max:50',
-            'srid' => 'nullable|integer',
-            'style_name' => 'nullable|string|max:100',
-            'min_zoom' => 'nullable|integer|min:0|max:22',
-            'max_zoom' => 'nullable|integer|min:0|max:22',
-            'is_active' => 'boolean',
-            'is_queryable' => 'boolean',
-        ], [
-            'name.required' => 'Le nom est obligatoire.',
-            'name.max' => 'Le nom ne doit pas dépasser 255 caractères.',
-            'layer_name.required' => 'Le nom technique est obligatoire.',
-            'layer_name.max' => 'Le nom technique ne doit pas dépasser 100 caractères.',
-            'layer_name.unique' => 'Ce nom technique est déjà utilisé.',
-            'layer_type.required' => 'Le type de couche est obligatoire.',
-            'layer_type.in' => 'Le type de couche est invalide.',
-            'dataset_id.exists' => 'Le dataset sélectionné est invalide.',
-            'classification.required' => 'La classification est obligatoire.',
-            'classification.in' => 'La classification est invalide.',
-            'geometry_type.max' => 'Le type de géométrie ne doit pas dépasser 50 caractères.',
-            'srid.integer' => 'Le SRID doit être un entier.',
-            'style_name.max' => 'Le style ne doit pas dépasser 100 caractères.',
-            'min_zoom.integer' => 'Le zoom min doit être un entier.',
-            'min_zoom.min' => 'Le zoom min est invalide.',
-            'min_zoom.max' => 'Le zoom min est invalide.',
-            'max_zoom.integer' => 'Le zoom max doit être un entier.',
-            'max_zoom.min' => 'Le zoom max est invalide.',
-            'max_zoom.max' => 'Le zoom max est invalide.',
-            'is_active.boolean' => 'Le statut actif doit être un booléen.',
-            'is_queryable.boolean' => 'Le statut interrogeable doit être un booléen.',
-        ]);
+        $validated = $this->validateLayerRequest($request);
+        $payload = $this->mapLegacyPayloadToSchema($validated);
+        $payload['classification'] = DataClassification::from($payload['classification']);
 
-        $validated['classification'] = \App\Enums\DataClassification::from($validated['classification']);
-
-        $layer = GisLayer::create($validated);
+        $layer = GisLayer::create($payload);
+        $this->syncStyleRelation($layer, $validated);
 
         return redirect()
             ->route('admin.gis-layers.show', $layer)
-            ->with('success', 'Couche SIG créée avec succès.');
+            ->with('success', 'Couche SIG creee avec succes.');
     }
 
     public function show(GisLayer $gisLayer): View
     {
         $gisLayer->load(['dataset']);
 
-        // Récupérer les informations GeoServer si disponibles
         $geoServerInfo = null;
-        if ($gisLayer->is_active && $gisLayer->geoserver_published) {
+        if ($gisLayer->isActive() && $gisLayer->geoserver_published) {
             try {
                 $geoServerInfo = $this->geoServer->getLayerInfo($gisLayer->layer_name);
             } catch (\Exception $e) {
-                // Ignorer les erreurs GeoServer
+                // Soft-fail: keep admin page usable if GeoServer is unavailable.
             }
         }
 
@@ -130,68 +95,36 @@ class GisLayerController extends Controller
         return view('admin.gis-layers.edit', [
             'layer' => $gisLayer,
             'datasets' => Dataset::orderBy('title')->get(),
+            'styles' => GisStyle::where('is_active', true)->orderBy('name')->get(),
             'layerTypes' => ['vector', 'raster', 'wms', 'wfs'],
-            'classifications' => \App\Enums\DataClassification::cases(),
+            'classifications' => DataClassification::cases(),
         ]);
     }
 
     public function update(Request $request, GisLayer $gisLayer): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'layer_name' => 'required|string|max:100|unique:gis_layers,layer_name,' . $gisLayer->id,
-            'layer_type' => 'required|in:vector,raster,wms,wfs',
-            'description' => 'nullable|string',
-            'dataset_id' => 'nullable|exists:datasets,id',
-            'classification' => 'required|in:' . implode(',', array_column(\App\Enums\DataClassification::cases(), 'value')),
-            'geometry_type' => 'nullable|string|max:50',
-            'srid' => 'nullable|integer',
-            'style_name' => 'nullable|string|max:100',
-            'min_zoom' => 'nullable|integer|min:0|max:22',
-            'max_zoom' => 'nullable|integer|min:0|max:22',
-            'is_active' => 'boolean',
-            'is_queryable' => 'boolean',
-        ], [
-            'name.required' => 'Le nom est obligatoire.',
-            'name.max' => 'Le nom ne doit pas dépasser 255 caractères.',
-            'layer_name.required' => 'Le nom technique est obligatoire.',
-            'layer_name.max' => 'Le nom technique ne doit pas dépasser 100 caractères.',
-            'layer_name.unique' => 'Ce nom technique est déjà utilisé.',
-            'layer_type.required' => 'Le type de couche est obligatoire.',
-            'layer_type.in' => 'Le type de couche est invalide.',
-            'dataset_id.exists' => 'Le dataset sélectionné est invalide.',
-            'classification.required' => 'La classification est obligatoire.',
-            'classification.in' => 'La classification est invalide.',
-            'geometry_type.max' => 'Le type de géométrie ne doit pas dépasser 50 caractères.',
-            'srid.integer' => 'Le SRID doit être un entier.',
-            'style_name.max' => 'Le style ne doit pas dépasser 100 caractères.',
-            'min_zoom.integer' => 'Le zoom min doit être un entier.',
-            'min_zoom.min' => 'Le zoom min est invalide.',
-            'min_zoom.max' => 'Le zoom min est invalide.',
-            'max_zoom.integer' => 'Le zoom max doit être un entier.',
-            'max_zoom.min' => 'Le zoom max est invalide.',
-            'max_zoom.max' => 'Le zoom max est invalide.',
-            'is_active.boolean' => 'Le statut actif doit être un booléen.',
-            'is_queryable.boolean' => 'Le statut interrogeable doit être un booléen.',
-        ]);
+        $validated = $this->validateLayerRequest($request, $gisLayer);
+        $payload = $this->mapLegacyPayloadToSchema($validated, $gisLayer);
+        $payload['classification'] = DataClassification::from($payload['classification']);
 
-        $validated['classification'] = \App\Enums\DataClassification::from($validated['classification']);
-
-        $gisLayer->update($validated);
+        $gisLayer->update($payload);
+        $this->syncStyleRelation($gisLayer, $validated);
 
         return redirect()
             ->route('admin.gis-layers.show', $gisLayer)
-            ->with('success', 'Couche SIG mise à jour avec succès.');
+            ->with('success', 'Couche SIG mise a jour avec succes.');
     }
 
     public function destroy(GisLayer $gisLayer): RedirectResponse
     {
-        // Supprimer de GeoServer si publiée
         if ($gisLayer->geoserver_published) {
             try {
-                $this->geoServer->deleteLayer($gisLayer->layer_name);
+                $this->geoServer->deleteLayer(
+                    $gisLayer->layer_name,
+                    $gisLayer->geoserver_workspace,
+                    $gisLayer->geoserver_store
+                );
             } catch (\Exception $e) {
-                // Log l'erreur mais continuer
                 logger()->warning("Erreur suppression GeoServer: {$e->getMessage()}");
             }
         }
@@ -200,7 +133,7 @@ class GisLayerController extends Controller
 
         return redirect()
             ->route('admin.gis-layers.index')
-            ->with('success', 'Couche SIG supprimée avec succès.');
+            ->with('success', 'Couche SIG supprimee avec succes.');
     }
 
     public function sync(GisLayer $gisLayer): RedirectResponse
@@ -209,13 +142,9 @@ class GisLayerController extends Controller
 
         try {
             $this->geoServer->publishLayer($gisLayer);
+            $gisLayer->update(['last_synced_at' => now()]);
 
-            $gisLayer->update([
-                'geoserver_published' => true,
-                'geoserver_synced_at' => now(),
-            ]);
-
-            return back()->with('success', 'Couche synchronisée avec GeoServer.');
+            return back()->with('success', 'Couche synchronisee avec GeoServer.');
         } catch (\Exception $e) {
             return back()->with('error', "Erreur de synchronisation: {$e->getMessage()}");
         }
@@ -225,12 +154,111 @@ class GisLayerController extends Controller
     {
         $this->authorize('update', $gisLayer);
 
-        $gisLayer->update([
-            'is_active' => !$gisLayer->is_active,
+        $nextStatus = $gisLayer->is_active ? 'inactive' : 'active';
+        $gisLayer->update(['status' => $nextStatus]);
+
+        return back()->with('success', $nextStatus === 'active' ? 'Couche activee.' : 'Couche desactivee.');
+    }
+
+    private function validateLayerRequest(Request $request, ?GisLayer $existing = null): array
+    {
+        $uniqueRule = 'unique:gis_layers,geoserver_layer_name';
+        if ($existing) {
+            $uniqueRule .= ',' . $existing->id;
+        }
+
+        return $request->validate([
+            'name' => 'required|string|max:255',
+            'layer_name' => ['required', 'string', 'max:100', $uniqueRule],
+            'layer_type' => 'required|in:vector,raster,wms,wfs',
+            'description' => 'nullable|string',
+            'dataset_id' => 'nullable|exists:datasets,id',
+            'classification' => 'required|in:' . implode(',', array_column(DataClassification::cases(), 'value')),
+            'geometry_type' => 'nullable|string|max:50',
+            'srid' => 'nullable|integer',
+            'style_name' => 'nullable|string|max:100',
+            'style_id' => 'nullable|exists:gis_styles,id',
+            'min_zoom' => 'nullable|integer|min:0|max:22',
+            'max_zoom' => 'nullable|integer|min:0|max:22',
+            'is_active' => 'nullable|boolean',
+            'is_queryable' => 'nullable|boolean',
+        ]);
+    }
+
+    private function mapLegacyPayloadToSchema(array $validated, ?GisLayer $existing = null): array
+    {
+        $layerName = trim($validated['layer_name']);
+        $layerType = $validated['layer_type'];
+        $isActive = (bool) ($validated['is_active'] ?? true);
+
+        $metadata = $existing?->metadata ?? [];
+        $metadata['layer_type'] = $layerType;
+        $metadata['is_queryable'] = (bool) ($validated['is_queryable'] ?? true);
+
+        $styleConfig = $existing?->style_config ?? [];
+        if (!empty($validated['style_name'])) {
+            $styleConfig['default_style'] = $validated['style_name'];
+        }
+
+        $code = $existing?->code;
+        if (!$code) {
+            $slug = preg_replace('/[^A-Z0-9_]/', '_', strtoupper($layerName));
+            $baseCode = substr('LAYER_' . trim($slug, '_'), 0, 45);
+            $code = $baseCode;
+            $i = 1;
+            while (GisLayer::where('code', $code)->exists()) {
+                $code = substr($baseCode, 0, 45) . '_' . $i;
+                $i++;
+            }
+        }
+
+        return [
+            'dataset_id' => $validated['dataset_id'] ?? null,
+            'code' => $code,
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'geometry_type' => strtoupper($validated['geometry_type'] ?? 'GEOMETRY'),
+            'source_table' => $existing?->source_table ?? $layerName,
+            'geometry_column' => $existing?->geometry_column ?? 'geom',
+            'srid' => $validated['srid'] ?? 4326,
+            'geoserver_workspace' => $existing?->geoserver_workspace ?? config('geoserver.workspace'),
+            'geoserver_store' => $existing?->geoserver_store ?? config('geoserver.datastore'),
+            'geoserver_layer_name' => $layerName,
+            'style_config' => $styleConfig,
+            'wms_enabled' => $layerType !== 'wfs',
+            'wfs_enabled' => in_array($layerType, ['vector', 'wfs'], true),
+            'wcs_enabled' => false,
+            'min_zoom' => $validated['min_zoom'] ?? 0,
+            'max_zoom' => $validated['max_zoom'] ?? 22,
+            'classification' => $validated['classification'],
+            'status' => $isActive ? 'active' : 'inactive',
+            'metadata' => $metadata,
+        ];
+    }
+
+    private function syncStyleRelation(GisLayer $layer, array $validated): void
+    {
+        $styleId = isset($validated['style_id']) ? (int) $validated['style_id'] : null;
+        if (!$styleId) {
+            return;
+        }
+
+        $style = GisStyle::find($styleId);
+        if (!$style) {
+            return;
+        }
+
+        $attachedStyleIds = $layer->styles()->pluck('gis_styles.id')->all();
+        if (!empty($attachedStyleIds)) {
+            $layer->styles()->updateExistingPivot($attachedStyleIds, ['is_default' => false]);
+        }
+
+        $layer->styles()->syncWithoutDetaching([
+            $style->id => ['is_default' => true],
         ]);
 
-        $status = $gisLayer->is_active ? 'activée' : 'désactivée';
-
-        return back()->with('success', "Couche {$status}.");
+        $styleConfig = $layer->style_config ?? [];
+        $styleConfig['default_style'] = $style->code;
+        $layer->update(['style_config' => $styleConfig]);
     }
 }

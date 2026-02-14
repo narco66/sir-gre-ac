@@ -127,6 +127,25 @@
                 </div>
 
                 <div>
+                    <label for="style_id" class="block text-sm font-medium text-gray-700 mb-1">Style catalogue</label>
+                    <select name="style_id" id="style_id"
+                        class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 @error('style_id') border-red-500 @enderror">
+                        <option value="">Aucun</option>
+                        @foreach($styles as $style)
+                            <option value="{{ $style->id }}" {{ (string) old('style_id', optional($layer->defaultStyle())->id) === (string) $style->id ? 'selected' : '' }}>
+                                {{ $style->code }} - {{ $style->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('style_id')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                    <a href="{{ route('admin.styles-wizard.index', ['layer_id' => $layer->id]) }}" class="mt-1 inline-block text-xs text-blue-600 hover:text-blue-800">
+                        Ouvrir le wizard de liaison style/couche
+                    </a>
+                </div>
+
+                <div>
                     <label for="min_zoom" class="block text-sm font-medium text-gray-700 mb-1">Zoom min</label>
                     <input type="number" name="min_zoom" id="min_zoom" value="{{ old('min_zoom', $layer->min_zoom) }}" min="0" max="22"
                         class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 @error('min_zoom') border-red-500 @enderror">

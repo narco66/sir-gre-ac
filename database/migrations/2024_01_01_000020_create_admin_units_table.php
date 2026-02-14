@@ -12,7 +12,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('admin_units', function (Blueprint $table) {
+        $isPgsql = DB::getDriverName() === 'pgsql';
+
+        Schema::create('admin_units', function (Blueprint $table) use ($isPgsql) {
             $table->id();
             $table->foreignId('country_id')->constrained()->cascadeOnDelete();
             $table->foreignId('parent_id')->nullable()->constrained('admin_units')->nullOnDelete();
@@ -24,6 +26,9 @@ return new class extends Migration
             $table->decimal('area_km2', 12, 2)->nullable();
             $table->bigInteger('population')->nullable();
             $table->boolean('is_active')->default(true);
+            if (! $isPgsql) {
+                $table->text('geom')->nullable();
+            }
             $table->timestamps();
 
             // Index
@@ -34,8 +39,10 @@ return new class extends Migration
         });
 
         // Ajouter la colonne géométrie avec PostGIS
-        DB::statement("SELECT AddGeometryColumn('admin_units', 'geom', 4326, 'MULTIPOLYGON', 2)");
-        DB::statement("CREATE INDEX admin_units_geom_idx ON admin_units USING GIST (geom)");
+        if ($isPgsql) {
+            DB::statement("SELECT AddGeometryColumn('admin_units', 'geom', 4326, 'MULTIPOLYGON', 2)");
+            DB::statement("CREATE INDEX admin_units_geom_idx ON admin_units USING GIST (geom)");
+        }
     }
 
     public function down(): void

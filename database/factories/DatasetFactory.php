@@ -19,10 +19,9 @@ class DatasetFactory extends Factory
             'status' => WorkflowState::DRAFT,
             'classification' => fake()->randomElement(DataClassification::cases()),
             'license' => fake()->randomElement(['CC-BY-4.0', 'CC-BY-SA-4.0', 'ODbL-1.0', null]),
-            'source' => fake()->company(),
-            'keywords' => fake()->words(5),
-            'temporal_start' => fake()->dateTimeBetween('-10 years', '-1 year'),
-            'temporal_end' => fake()->dateTimeBetween('-1 year', 'now'),
+            'spatial_coverage' => ['CEEAC'],
+            'temporal_coverage_start' => fake()->dateTimeBetween('-10 years', '-1 year'),
+            'temporal_coverage_end' => fake()->dateTimeBetween('-1 year', 'now'),
             'version' => 1,
             'quality_score' => fake()->optional()->numberBetween(0, 100),
         ];
